@@ -55,6 +55,12 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
     fun setPredict(value: Boolean) = SettingsStore.setPredict(reactContext, value)
 
     @ReactMethod
+    fun setKeyboardHeight(dp: Int) = SettingsStore.setKeyboardHeight(reactContext, dp)
+
+    @ReactMethod
+    fun setKeyboardWidth(pct: Int) = SettingsStore.setKeyboardWidth(reactContext, pct)
+
+    @ReactMethod
     fun setHaptics(value: Boolean) = SettingsStore.setHaptics(reactContext, value)
 
     @ReactMethod

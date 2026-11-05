@@ -22,17 +22,35 @@ class FlashVoiceImeService : InputMethodService() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var root: LinearLayout? = null
+    private var panel: LinearLayout? = null
+    private var rootView: android.widget.FrameLayout? = null
     private var candidateBar: CandidateBarView? = null
     private var keyboard: KeyboardView? = null
 
     private var cachedConfigVersion = -1
+    private var cachedUiSig = ""
 
     override fun onEvaluateFullscreenMode(): Boolean = false
 
+    /** 影响输入视图整体重建的设置指纹（主题/尺寸/反馈） */
+    private fun uiSignature(): String {
+        val p = SettingsStore.prefs(this)
+        return listOf(
+            p.getString(SettingsStore.KEY_THEME_MODE, ImeTheme.MODE_SYSTEM),
+            SettingsStore.keyboardRowHeight(this),
+            SettingsStore.keyboardWidthPct(this),
+            p.getBoolean(SettingsStore.KEY_HAPTICS, true),
+            p.getBoolean(SettingsStore.KEY_SOUND, false),
+        ).joinToString("|")
+    }
+
     override fun onCreateInputView(): View {
         val palette = ImeTheme.resolve(this)
+        val rowHeightDp = SettingsStore.keyboardRowHeight(this)
+        val widthPct = SettingsStore.keyboardWidthPct(this)
+
         val bar = CandidateBarView(this)
-        val kb = KeyboardView(this)
+        val kb = KeyboardView(this, rowHeightDp)
         bar.applyTheme(palette)
         kb.applyTheme(palette)
         kb.hapticsEnabled =
@@ -48,21 +66,47 @@ class FlashVoiceImeService : InputMethodService() {
         }
         kb.onKey = { action, label -> handleKey(action, label) }
 
-        val container = LinearLayout(this).apply {
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
             addView(kb, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
+
+        // 键盘宽度可调：面板按占屏百分比水平居中（FrameLayout 包裹）
+        val screenW = resources.displayMetrics.widthPixels
+        val root = android.widget.FrameLayout(this)
+        val panelParams = if (widthPct >= 100) {
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            )
+        } else {
+            android.widget.FrameLayout.LayoutParams(
+                (screenW * widthPct / 100),
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER_HORIZONTAL,
+            )
+        }
+        panelParams.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+        root.addView(panel, panelParams)
+
         candidateBar = bar
         keyboard = kb
-        root = container
-        return container
+        this.panel = panel
+        rootView = root
+        cachedUiSig = uiSignature()
+        return root
     }
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        // 设置（主题/尺寸/反馈）变化时整棵重建输入视图
+        val sig = uiSignature()
+        if (sig != cachedUiSig) {
+            cachedUiSig = sig
+            setInputView(onCreateInputView())
+        }
         keyboard?.resetShift()
-        applyThemeIfChanged()
         ensureEngineAsync()
         if (RimeEngine.ready) {
             RimeEngine.clearComposition()
@@ -116,16 +160,6 @@ class FlashVoiceImeService : InputMethodService() {
                 }
             }
         }
-    }
-
-    private fun applyThemeIfChanged() {
-        val palette = ImeTheme.resolve(this)
-        candidateBar?.applyTheme(palette)
-        keyboard?.applyTheme(palette)
-        keyboard?.hapticsEnabled =
-            SettingsStore.prefs(this).getBoolean(SettingsStore.KEY_HAPTICS, true)
-        keyboard?.soundEnabled =
-            SettingsStore.prefs(this).getBoolean(SettingsStore.KEY_SOUND, false)
     }
 
     // ---- 按键处理 ----

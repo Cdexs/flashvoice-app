@@ -16,10 +16,25 @@ object SettingsStore {
     const val KEY_THEME_MODE = "themeMode"          // system | light | dark
     const val KEY_FUZZY_ENABLED = "fuzzyEnabled"    // Set<String> pair id
     const val KEY_PREDICT = "predictEnabled"        // 智能联想开关
+    const val KEY_KEYBOARD_HEIGHT = "keyboardHeightDp" // 键区行高 36-64dp
+    const val KEY_KEYBOARD_WIDTH = "keyboardWidthPct"  // 面板宽度占屏 80-100%
     const val KEY_HAPTICS = "haptics"
     const val KEY_SOUND = "sound"
     const val KEY_CONFIG_VERSION = "configVersion"
     const val KEY_DATA_VERSION = "dataVersion"      // 已部署的 rime-ice 版本
+
+    const val DEFAULT_ROW_HEIGHT_DP = 46
+    const val DEFAULT_WIDTH_PCT = 100
+
+    fun keyboardRowHeight(context: Context): Int {
+        val h = prefs(context).getInt(KEY_KEYBOARD_HEIGHT, DEFAULT_ROW_HEIGHT_DP)
+        return h.coerceIn(36, 64)
+    }
+
+    fun keyboardWidthPct(context: Context): Int {
+        val w = prefs(context).getInt(KEY_KEYBOARD_WIDTH, DEFAULT_WIDTH_PCT)
+        return w.coerceIn(80, 100)
+    }
 
     data class FuzzyPair(val id: String, val label: String, val rules: List<String>)
 
@@ -33,6 +48,8 @@ object SettingsStore {
             KEY_THEME_MODE to (p.getString(KEY_THEME_MODE, "system") ?: "system"),
             KEY_FUZZY_ENABLED to (p.getStringSet(KEY_FUZZY_ENABLED, emptySet())?.toSet() ?: emptySet<String>()),
             KEY_PREDICT to p.getBoolean(KEY_PREDICT, true),
+            KEY_KEYBOARD_HEIGHT to p.getInt(KEY_KEYBOARD_HEIGHT, DEFAULT_ROW_HEIGHT_DP),
+            KEY_KEYBOARD_WIDTH to p.getInt(KEY_KEYBOARD_WIDTH, DEFAULT_WIDTH_PCT),
             KEY_HAPTICS to p.getBoolean(KEY_HAPTICS, true),
             KEY_SOUND to p.getBoolean(KEY_SOUND, false),
             KEY_CONFIG_VERSION to p.getInt(KEY_CONFIG_VERSION, 0),
@@ -50,6 +67,15 @@ object SettingsStore {
 
     fun setPredict(context: Context, value: Boolean) = editAndBump(context) {
         putBoolean(KEY_PREDICT, value)
+    }
+
+    /** 键盘尺寸为纯 UI 变更：不 bump configVersion（不触发 RIME 重部署） */
+    fun setKeyboardHeight(context: Context, dp: Int) = edit(context) {
+        putInt(KEY_KEYBOARD_HEIGHT, dp.coerceIn(36, 64))
+    }
+
+    fun setKeyboardWidth(context: Context, pct: Int) = edit(context) {
+        putInt(KEY_KEYBOARD_WIDTH, pct.coerceIn(80, 100))
     }
 
     fun setHaptics(context: Context, value: Boolean) = edit(context) {

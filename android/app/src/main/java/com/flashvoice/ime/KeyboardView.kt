@@ -20,7 +20,7 @@ import org.json.JSONObject
 /** Shift 三态（方案 §4.2） */
 enum class ShiftState { OFF, SINGLE, LOCK }
 
-class KeyboardView(context: Context) : LinearLayout(context) {
+class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStore.DEFAULT_ROW_HEIGHT_DP) : LinearLayout(context) {
 
     enum class KeyAction { LETTER, SHIFT, BACKSPACE, SPACE, ENTER, SYM_TOGGLE, BACK_TO_MAIN, CHAR }
 
@@ -96,7 +96,7 @@ class KeyboardView(context: Context) : LinearLayout(context) {
             val rowLayout = LinearLayout(context).apply {
                 orientation = HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(46))
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(rowHeightDp))
             }
             val row = rows.getJSONArray(r)
             for (c in 0 until row.length()) {

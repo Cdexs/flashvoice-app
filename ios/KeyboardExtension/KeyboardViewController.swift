@@ -9,6 +9,8 @@ final class KeyboardViewController: UIInputViewController {
     private let keyboard = KeyboardView(frame: .zero)
     private var cachedConfigVersion = -1
     private var engineReady = false
+    private var sizeConstraints: [NSLayoutConstraint] = []
+    private var cachedSizeSig = ""
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -18,13 +20,10 @@ final class KeyboardViewController: UIInputViewController {
         view.addSubview(keyboard)
         NSLayoutConstraint.activate([
             candidateBar.topAnchor.constraint(equalTo: view.topAnchor),
-            candidateBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            candidateBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             keyboard.topAnchor.constraint(equalTo: candidateBar.bottomAnchor),
-            keyboard.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            keyboard.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        applyKeyboardSize()
 
         candidateBar.onCandidateClick = { [weak self] index in
             guard let self, self.rime.selectCandidate(index, session: self.session) else { return }
@@ -39,10 +38,34 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// 键盘尺寸（宽高可调）：宽度按占屏百分比居中，高度 = 行高×4行 + 间距
+    private func applyKeyboardSize() {
+        let rowH = ThemeStore.keyboardRowHeight
+        let pct = ThemeStore.keyboardWidthPct
+        let sig = "\(rowH)|\(pct)"
+        guard sig != cachedSizeSig else { return }
+        cachedSizeSig = sig
+
+        NSLayoutConstraint.deactivate(sizeConstraints)
+        let keyboardHeight = rowH * 4 + 30  // 4 行 + 行间距 18 + 上下留白 12
+        sizeConstraints = [
+            keyboard.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            keyboard.widthAnchor.constraint(
+                equalTo: view.widthAnchor, multiplier: pct / 100.0),
+            keyboard.heightAnchor.constraint(equalToConstant: keyboardHeight),
+            candidateBar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            candidateBar.widthAnchor.constraint(
+                equalTo: view.widthAnchor, multiplier: pct / 100.0),
+        ]
+        NSLayoutConstraint.activate(sizeConstraints)
+        view.layoutIfNeeded()
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         keyboard.resetShift()
         applyTheme()
+        applyKeyboardSize()
         ensureEngine()
         if engineReady {
             rime.clearComposition(session)

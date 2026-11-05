@@ -1,6 +1,7 @@
 {
   "version": 1,
-  "comment": "模糊音对定义：rules 为 rime derive 规则，部署器插入到 user 目录 rime_ice.schema.yaml 的 algebra 段（方案 §4.5）",
+  "comment": "模糊音对定义：rules 为 rime derive 规则，部署器插入到 user 目录 rime_ice.schema.yaml 的 algebra 段（方案 §4.5）。keyboardSize：键盘键区行高 36-64dp（默认46）、面板宽度占屏 80-100%（默认100），双端同语义",
+  "keyboardSize": { "heightDpDefault": 46, "heightDpMin": 36, "heightDpMax": 64, "widthPctDefault": 100, "widthPctMin": 80, "widthPctMax": 100 },
   "fuzzyPairs": [
     { "id": "zh_z", "label": "zh = z（ch=c、sh=s）", "rules": ["- derive/^([zcs])h/$1/", "- derive/^([zcs])([^h])/$1h$2/"] },
     { "id": "n_l", "label": "n = l", "rules": ["- derive/^l/n/", "- derive/^n/l/"] },

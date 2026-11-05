@@ -17,6 +17,8 @@ const {KeyboardSettings} = NativeModules as {
       themeMode: string;
       fuzzyEnabled: string[];
       predictEnabled: boolean;
+      keyboardHeightDp: number;
+      keyboardWidthPct: number;
       haptics: boolean;
       sound: boolean;
       configVersion: number;
@@ -24,6 +26,8 @@ const {KeyboardSettings} = NativeModules as {
     setThemeMode(mode: string): void;
     setFuzzyEnabled(ids: string[]): void;
     setPredict(value: boolean): void;
+    setKeyboardHeight(dp: number): void;
+    setKeyboardWidth(pct: number): void;
     setHaptics(value: boolean): void;
     setSound(value: boolean): void;
     getDeployStatus(): Promise<{bundledVersion: string; dataReady: boolean}>;
@@ -40,6 +44,8 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const [fuzzy, setFuzzy] = useState<Set<string>>(new Set());
   const [predict, setPredictState] = useState(true);
+  const [rowHeight, setRowHeight] = useState(46);
+  const [widthPct, setWidthPct] = useState(100);
   const [haptics, setHaptics] = useState(true);
   const [sound, setSound] = useState(false);
   const [deploy, setDeploy] = useState<{
@@ -53,6 +59,8 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
       setThemeMode((s.themeMode as ThemeMode) ?? 'system');
       setFuzzy(new Set(s.fuzzyEnabled ?? []));
       setPredictState(s.predictEnabled ?? true);
+      setRowHeight(s.keyboardHeightDp ?? 46);
+      setWidthPct(s.keyboardWidthPct ?? 100);
       setHaptics(s.haptics ?? true);
       setSound(s.sound ?? false);
       setDeploy(await KeyboardSettings.getDeployStatus());
@@ -135,6 +143,57 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
         </Text>
       </View>
 
+      <Text style={styles.section}>键盘尺寸</Text>
+      <View style={styles.card}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.itemText}>键盘高度</Text>
+          <View style={styles.stepper}>
+            <Button
+              title="－"
+              onPress={() => {
+                const v = Math.max(36, rowHeight - 2);
+                setRowHeight(v);
+                KeyboardSettings.setKeyboardHeight?.(v);
+              }}
+            />
+            <Text style={styles.stepperValue}>{rowHeight}dp</Text>
+            <Button
+              title="＋"
+              onPress={() => {
+                const v = Math.min(64, rowHeight + 2);
+                setRowHeight(v);
+                KeyboardSettings.setKeyboardHeight?.(v);
+              }}
+            />
+          </View>
+        </View>
+        <View style={styles.rowBetween}>
+          <Text style={styles.itemText}>键盘宽度（占屏比）</Text>
+          <View style={styles.stepper}>
+            <Button
+              title="－"
+              onPress={() => {
+                const v = Math.max(80, widthPct - 5);
+                setWidthPct(v);
+                KeyboardSettings.setKeyboardWidth?.(v);
+              }}
+            />
+            <Text style={styles.stepperValue}>{widthPct}%</Text>
+            <Button
+              title="＋"
+              onPress={() => {
+                const v = Math.min(100, widthPct + 5);
+                setWidthPct(v);
+                KeyboardSettings.setKeyboardWidth?.(v);
+              }}
+            />
+          </View>
+        </View>
+        <Text style={styles.hint}>
+          宽度小于 100% 时键盘居中显示；下次唤起键盘生效
+        </Text>
+      </View>
+
       <Text style={styles.section}>按键反馈</Text>
       <View style={styles.card}>
         <View style={styles.rowBetween}>
@@ -179,6 +238,8 @@ const styles = StyleSheet.create({
   card: {backgroundColor: '#FFF', borderRadius: 12, padding: 14, gap: 10, elevation: 1},
   rowBetween: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   rowButtons: {flexDirection: 'row', justifyContent: 'space-between', gap: 8},
+  stepper: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  stepperValue: {fontSize: 15, fontWeight: '600', color: '#222', minWidth: 56, textAlign: 'center'},
   itemText: {fontSize: 16, color: '#222'},
   hint: {fontSize: 12, color: '#889', lineHeight: 18},
 });

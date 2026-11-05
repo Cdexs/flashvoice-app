@@ -25,6 +25,18 @@ enum ThemeStore {
         appGroup?.string(forKey: "themeMode") ?? "system"
     }
 
+    /// 键盘键区行高（36-64，默认46，与 Android SettingsStore 同键名同范围）
+    static var keyboardRowHeight: CGFloat {
+        let h = appGroup?.integer(forKey: "keyboardHeightDp")
+        return CGFloat((h == 0 ? 46 : h).clamped(36...64))
+    }
+
+    /// 键盘面板宽度占屏百分比（80-100，默认100）
+    static var keyboardWidthPct: CGFloat {
+        let w = appGroup?.integer(forKey: "keyboardWidthPct")
+        return CGFloat((w == 0 ? 100 : w).clamped(80...100))
+    }
+
     static func resolve() -> FVPalette {
         let dark: Bool
         switch themeMode {
@@ -71,6 +83,12 @@ extension UIColor {
             blue: CGFloat(value & 0xFF) / 255,
             alpha: 1
         )
+    }
+}
+
+private extension Int {
+    func clamped(_ range: ClosedRange<Int>) -> Int {
+        Swift.min(Swift.max(self, range.lowerBound), range.upperBound)
     }
 }
 
