@@ -1,0 +1,10 @@
+#!/bin/sh
+# FlashVoice 提交护栏：所有提交前强制敏感信息扫描（scripts/check-secrets.sh）
+# 两台机器各需启用一次：git config core.hooksPath scripts/githooks
+root="$(git rev-parse --show-toplevel)" || exit 1
+if ! bash "$root/scripts/check-secrets.sh"; then
+  echo ""
+  echo "❌ 提交被护栏拦截：请清理敏感信息后重试（误报请更新 check-secrets.sh 的 ALLOW_RE）。"
+  echo "   （如确需跳过本护栏：git commit --no-verify —— 仅限误报且已记录原因的场景）"
+  exit 1
+fi
