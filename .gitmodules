@@ -1,3 +1,16 @@
 [submodule "vendor/rime-ice"]
 	path = vendor/rime-ice
 	url = https://github.com/iDvel/rime-ice.git
+[submodule "vendor/librime-lua"]
+	path = vendor/librime-lua
+	url = https://github.com/hchunhui/librime-lua.git
+[submodule "vendor/snappy"]
+	path = vendor/snappy
+	url = https://github.com/google/snappy.git
+[submodule "vendor/librime"]
+	path = vendor/librime
+	url = https://github.com/rime/librime.git
+[submodule "vendor/librime-lua-deps"]
+	path = vendor/librime-lua-deps
+	url = https://github.com/hchunhui/librime-lua.git
+	branch = thirdparty
