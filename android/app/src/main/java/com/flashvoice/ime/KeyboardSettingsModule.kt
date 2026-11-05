@@ -52,6 +52,9 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
     }
 
     @ReactMethod
+    fun setPredict(value: Boolean) = SettingsStore.setPredict(reactContext, value)
+
+    @ReactMethod
     fun setHaptics(value: Boolean) = SettingsStore.setHaptics(reactContext, value)
 
     @ReactMethod

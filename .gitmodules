@@ -15,3 +15,9 @@
 	path = vendor/librime-lua-deps
 	url = https://github.com/hchunhui/librime-lua.git
 	branch = thirdparty
+[submodule "vendor/librime-predict"]
+	path = vendor/librime-predict
+	url = https://github.com/rime/librime-predict.git
+[submodule "vendor/rime-essay"]
+	path = vendor/rime-essay
+	url = https://github.com/rime/rime-essay.git

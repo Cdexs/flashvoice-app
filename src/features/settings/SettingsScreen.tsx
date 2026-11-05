@@ -16,12 +16,14 @@ const {KeyboardSettings} = NativeModules as {
     getSettings(): Promise<{
       themeMode: string;
       fuzzyEnabled: string[];
+      predictEnabled: boolean;
       haptics: boolean;
       sound: boolean;
       configVersion: number;
     }>;
     setThemeMode(mode: string): void;
     setFuzzyEnabled(ids: string[]): void;
+    setPredict(value: boolean): void;
     setHaptics(value: boolean): void;
     setSound(value: boolean): void;
     getDeployStatus(): Promise<{bundledVersion: string; dataReady: boolean}>;
@@ -37,6 +39,7 @@ const THEME_OPTIONS: {id: ThemeMode; label: string}[] = [
 export default function SettingsScreen({onBack}: {onBack: () => void}) {
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const [fuzzy, setFuzzy] = useState<Set<string>>(new Set());
+  const [predict, setPredictState] = useState(true);
   const [haptics, setHaptics] = useState(true);
   const [sound, setSound] = useState(false);
   const [deploy, setDeploy] = useState<{
@@ -49,6 +52,7 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
       const s = await KeyboardSettings.getSettings();
       setThemeMode((s.themeMode as ThemeMode) ?? 'system');
       setFuzzy(new Set(s.fuzzyEnabled ?? []));
+      setPredictState(s.predictEnabled ?? true);
       setHaptics(s.haptics ?? true);
       setSound(s.sound ?? false);
       setDeploy(await KeyboardSettings.getDeployStatus());
@@ -111,6 +115,23 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
         ))}
         <Text style={styles.hint}>
           修改后下次唤起键盘自动生效（重新部署约数秒，方案 §4.5）
+        </Text>
+      </View>
+
+      <Text style={styles.section}>智能联想</Text>
+      <View style={styles.card}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.itemText}>根据上文联想后续文字</Text>
+          <Switch
+            value={predict}
+            onValueChange={v => {
+              setPredictState(v);
+              KeyboardSettings.setPredict?.(v);
+            }}
+          />
+        </View>
+        <Text style={styles.hint}>
+          上屏一个词后自动给出接续候选；空格上屏首选，回退键取消联想
         </Text>
       </View>
 

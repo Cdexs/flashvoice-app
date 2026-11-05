@@ -13,7 +13,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # reproducible build
 add_link_options("LINKER:--build-id=none")
 
-set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake" ${CMAKE_MODULE_PATH})
+set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake"
+                      "${VENDOR_DIR}/librime/cmake"
+                      ${CMAKE_MODULE_PATH})
 set(VENDOR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../vendor")
 
 option(BUILD_SHARED_LIBS "" OFF)

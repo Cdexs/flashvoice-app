@@ -15,5 +15,12 @@ cp -R lua cn_dicts en_dicts opencc "$DEST/"
 VERSION="$(git rev-parse --short HEAD)"
 echo "$VERSION" > "$DEST/rime-version.txt"
 
+# 智能联想库（native-core/data/predict.db，由 build-predict 流水线生成）
+PREDICT_DB="$REPO_ROOT/native-core/data/predict.db"
+if [ -f "$PREDICT_DB" ]; then
+  cp "$PREDICT_DB" "$DEST/predict.db"
+  echo "=== predict.db included ==="
+fi
+
 echo "=== synced rime-ice@$VERSION -> $DEST ==="
 du -sh "$DEST"

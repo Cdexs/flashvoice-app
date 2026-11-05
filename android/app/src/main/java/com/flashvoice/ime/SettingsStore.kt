@@ -15,6 +15,7 @@ object SettingsStore {
 
     const val KEY_THEME_MODE = "themeMode"          // system | light | dark
     const val KEY_FUZZY_ENABLED = "fuzzyEnabled"    // Set<String> pair id
+    const val KEY_PREDICT = "predictEnabled"        // 智能联想开关
     const val KEY_HAPTICS = "haptics"
     const val KEY_SOUND = "sound"
     const val KEY_CONFIG_VERSION = "configVersion"
@@ -31,6 +32,7 @@ object SettingsStore {
         return mapOf(
             KEY_THEME_MODE to (p.getString(KEY_THEME_MODE, "system") ?: "system"),
             KEY_FUZZY_ENABLED to (p.getStringSet(KEY_FUZZY_ENABLED, emptySet())?.toSet() ?: emptySet<String>()),
+            KEY_PREDICT to p.getBoolean(KEY_PREDICT, true),
             KEY_HAPTICS to p.getBoolean(KEY_HAPTICS, true),
             KEY_SOUND to p.getBoolean(KEY_SOUND, false),
             KEY_CONFIG_VERSION to p.getInt(KEY_CONFIG_VERSION, 0),
@@ -44,6 +46,10 @@ object SettingsStore {
 
     fun setFuzzyEnabled(context: Context, ids: Set<String>) = editAndBump(context) {
         putStringSet(KEY_FUZZY_ENABLED, ids)
+    }
+
+    fun setPredict(context: Context, value: Boolean) = editAndBump(context) {
+        putBoolean(KEY_PREDICT, value)
     }
 
     fun setHaptics(context: Context, value: Boolean) = edit(context) {

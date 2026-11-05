@@ -88,7 +88,7 @@ class FlashVoiceImeService : InputMethodService() {
         thread(name = "fv-deploy") {
             try {
                 RimeDeployer.syncFromAssets(this)
-                RimeDeployer.applyFuzzyOverride(this)
+                RimeDeployer.applyUserOverrides(this)
                 RimeEngine.initIfNeeded(this)
                 RimeEngine.resetSession()
                 cachedConfigVersion =
@@ -105,7 +105,7 @@ class FlashVoiceImeService : InputMethodService() {
     private fun applyConfigChangeAsync() {
         thread(name = "fv-config") {
             try {
-                val overrideChanged = RimeDeployer.applyFuzzyOverride(this)
+                val overrideChanged = RimeDeployer.applyUserOverrides(this)
                 if (overrideChanged) RimeEngine.applyConfigChange()
                 cachedConfigVersion =
                     SettingsStore.prefs(this).getInt(SettingsStore.KEY_CONFIG_VERSION, 0)
@@ -131,19 +131,32 @@ class FlashVoiceImeService : InputMethodService() {
     // ---- 按键处理 ----
 
     private fun handleKey(action: KeyboardView.KeyAction, label: String) {
+        val state = RimeEngine.snapshot()
         when (action) {
             KeyboardView.KeyAction.LETTER -> onLetter(label)
             KeyboardView.KeyAction.SPACE -> {
-                if (isComposing()) RimeEngine.processKey(Keysym.SPACE)
-                else currentInputConnection?.commitText(" ", 1)
+                when {
+                    state.composing -> RimeEngine.processKey(Keysym.SPACE)
+                    // 联想态（无拼音串但有候选）：空格上屏首选联想词
+                    state.candidates.isNotEmpty() -> RimeEngine.selectCandidate(0)
+                    else -> currentInputConnection?.commitText(" ", 1)
+                }
             }
             KeyboardView.KeyAction.BACKSPACE -> {
-                if (isComposing()) RimeEngine.processKey(Keysym.BACK_SPACE)
-                else currentInputConnection?.deleteSurroundingText(1, 0)
+                when {
+                    state.composing -> RimeEngine.processKey(Keysym.BACK_SPACE)
+                    // 联想态：回退清除联想候选，不删已上屏文字
+                    state.candidates.isNotEmpty() -> RimeEngine.clearComposition()
+                    else -> currentInputConnection?.deleteSurroundingText(1, 0)
+                }
             }
             KeyboardView.KeyAction.ENTER -> {
-                if (isComposing()) RimeEngine.processKey(Keysym.RETURN)
-                else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                when {
+                    state.composing -> RimeEngine.processKey(Keysym.RETURN)
+                    // 联想态：回车取消联想，按应用自己的回车语义
+                    state.candidates.isNotEmpty() -> RimeEngine.clearComposition()
+                    else -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                }
             }
             KeyboardView.KeyAction.SYM_TOGGLE -> keyboard?.toggleSecondary()
             KeyboardView.KeyAction.BACK_TO_MAIN -> keyboard?.toggleSecondary()
@@ -173,8 +186,6 @@ class FlashVoiceImeService : InputMethodService() {
         if (!accepted) currentInputConnection?.commitText(label, 1)
     }
 
-    private fun isComposing(): Boolean = RimeEngine.snapshot().composing
-
     /** 上屏 commit buffer + 刷新候选栏/空格键文案 */
     private fun refreshState() {
         RimeEngine.consumeCommit()?.let { text ->
@@ -185,7 +196,7 @@ class FlashVoiceImeService : InputMethodService() {
             state.input, state.candidates, state.highlighted,
             state.pageNo, state.isLastPage, state.composing,
         )
-        keyboard?.setSpaceLabel(if (state.composing && state.candidates.isNotEmpty()) state.candidates[0] else "空格")
+        keyboard?.setSpaceLabel(if (state.candidates.isNotEmpty()) state.candidates[0] else "空格")
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

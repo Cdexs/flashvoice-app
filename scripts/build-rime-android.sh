@@ -52,7 +52,8 @@ for ABI in $ABIS; do
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM="android-$API" \
-    -DANDROID_STL=c++_static
+    -DANDROID_STL=c++_static \
+    -DBUILD_TOOLS=OFF
   echo "=== [$ABI] build (-j$JOBS) ==="
   "$CMAKE_BIN" --build "$BUILD_ROOT/$ABI" -j "$JOBS"
   mkdir -p "$OUT_ROOT/$ABI"

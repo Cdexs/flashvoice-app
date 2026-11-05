@@ -124,6 +124,7 @@ dependencies {
 def rimeIceDir = rootProject.file("../vendor/rime-ice")
 def imeConfigDir = rootProject.file("../shared/ime-config")
 def imeAssetsRoot = "$buildDir/generated/imeAssets"
+def predictDbFile = rootProject.file("../native-core/data/predict.db")
 
 def rimeVersion = "unknown"
 try {
@@ -138,6 +139,9 @@ tasks.register("syncRimeIceData", Copy) {
     from(rimeIceDir) {
         include "*.yaml", "*.txt", "LICENSE", "lua/**", "cn_dicts/**", "en_dicts/**", "opencc/**"
         exclude "build/**", ".github/**"
+    }
+    if (predictDbFile.exists()) {
+        from(predictDbFile)
     }
     into "$imeAssetsRoot/ime-data"
     doLast {

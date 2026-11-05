@@ -10,7 +10,7 @@ set(LIBRIME_DIR "${VENDOR_DIR}/librime")
 set(LUA_PLUGIN_DIR "${VENDOR_DIR}/librime-lua")
 set(LUA_DEPS_DIR "${VENDOR_DIR}/librime-lua-deps")
 
-set(RIME_PLUGINS librime-lua)
+set(RIME_PLUGINS librime-lua librime-predict)
 
 # librime 的 CMakeLists 通过 find_path(X11Keysym X11/keysym.h) 定位 keysym 头，
 # 预设该变量即可短路搜索（同 Trime 顶层做法）
@@ -48,12 +48,14 @@ option(BUILD_STATIC "" ON)
 add_subdirectory("${LIBRIME_DIR}" "${CMAKE_BINARY_DIR}/librime")
 
 # librime 开了 -Werror；opencc 头文件里有 std::iterator 废弃告警，需关掉
-# （同 Trime 的处理）
-target_compile_options(
-  rime-static PRIVATE
-  "-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}=."
-  "-Wno-error=deprecated-declarations")
-target_compile_options(
-  rime-lua-objs PRIVATE
-  "-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}=."
-  "-Wno-error=deprecated-declarations")
+# （同 Trime 的处理）。MSVC 不认识 GCC 风格参数，仅在 clang/gcc 下启用。
+if(NOT MSVC)
+  target_compile_options(
+    rime-static PRIVATE
+    "-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}=."
+    "-Wno-error=deprecated-declarations")
+  target_compile_options(
+    rime-lua-objs PRIVATE
+    "-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}=."
+    "-Wno-error=deprecated-declarations")
+endif()

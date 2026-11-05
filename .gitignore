@@ -81,3 +81,4 @@ native-core/android/build-host/
 android/app/src/main/jniLibs/
 # librime plugins/ 下的链接/拷贝产物（构建时生成）
 vendor/librime/plugins/librime-lua/
+native-core/data/predict-triplets.tsv

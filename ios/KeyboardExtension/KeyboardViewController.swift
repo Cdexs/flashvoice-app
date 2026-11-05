@@ -95,24 +95,36 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: - 按键处理（与 Android 同语义）
 
     private func handleKey(_ action: KeyboardView.KeyAction, label: String) {
+        let state = rime.contextForSession(session)
+        let composing = state?.composing ?? false
+        let hasCandidates = !(state?.candidates.isEmpty ?? true)
         switch action {
         case .letter:
             onLetter(label)
         case .space:
-            if isComposing() {
+            if composing {
                 _ = rime.processKey(0x0020, mask: 0, session: session)
+            } else if hasCandidates {
+                // 联想态：空格上屏首选联想词
+                _ = rime.selectCandidate(0, session: session)
             } else {
                 textDocumentProxy.insertText(" ")
             }
         case .backspace:
-            if isComposing() {
+            if composing {
                 _ = rime.processKey(0xFF08, mask: 0, session: session)
+            } else if hasCandidates {
+                // 联想态：清除联想候选，不删已上屏文字
+                rime.clearComposition(session)
             } else {
                 textDocumentProxy.deleteBackward()
             }
         case .enter:
-            if isComposing() {
+            if composing {
                 _ = rime.processKey(0xFF0D, mask: 0, session: session)
+            } else if hasCandidates {
+                // 联想态：回车取消联想
+                rime.clearComposition(session)
             } else {
                 textDocumentProxy.insertText("\n")
             }
@@ -143,10 +155,6 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func isComposing() -> Bool {
-        rime.contextForSession(session)?.composing ?? false
-    }
-
     /// 上屏 commit buffer + 刷新候选栏/空格键
     private func refreshState() {
         if let commit = rime.peekCommit(session) {
@@ -161,7 +169,6 @@ final class KeyboardViewController: UIInputViewController {
             isLastPage: ctx.isLastPage,
             composing: ctx.composing)
         keyboard.setSpaceLabel(
-            (ctx.composing && !(ctx.candidates.isEmpty))
-                ? ctx.candidates[0] : "空格")
+            (!(ctx.candidates.isEmpty)) ? ctx.candidates[0] : "空格")
     }
 }
