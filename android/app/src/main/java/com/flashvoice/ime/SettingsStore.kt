@@ -16,6 +16,7 @@ object SettingsStore {
     const val KEY_THEME_MODE = "themeMode"          // system | light | dark
     const val KEY_FUZZY_ENABLED = "fuzzyEnabled"    // Set<String> pair id
     const val KEY_PREDICT = "predictEnabled"        // 智能联想开关
+    const val KEY_TRADITIONAL = "traditionalEnabled" // 简繁切换（RIME traditionalization 运行时选项）
     const val KEY_KEYBOARD_HEIGHT = "keyboardHeightDp" // 键区行高 36-64dp
     const val KEY_KEYBOARD_WIDTH = "keyboardWidthPct"  // 面板宽度占屏 80-100%
     const val KEY_HAPTICS = "haptics"
@@ -57,9 +58,21 @@ object SettingsStore {
         )
     }
 
-    fun setThemeMode(context: Context, mode: String) = editAndBump(context) {
+    /**
+     * 主题为纯 UI 变更：不 bump configVersion（不触发 RIME 重部署）。
+     * 写显式 light/dark（覆盖跟随系统），"system" 仅作为初始默认。
+     */
+    fun setThemeMode(context: Context, mode: String) = edit(context) {
         putString(KEY_THEME_MODE, mode)
     }
+
+    /** 简繁切换为 RIME 运行时选项（traditionalization），同样不触发重部署 */
+    fun setTraditional(context: Context, value: Boolean) = edit(context) {
+        putBoolean(KEY_TRADITIONAL, value)
+    }
+
+    fun traditionalEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_TRADITIONAL, false)
 
     fun setFuzzyEnabled(context: Context, ids: Set<String>) = editAndBump(context) {
         putStringSet(KEY_FUZZY_ENABLED, ids)

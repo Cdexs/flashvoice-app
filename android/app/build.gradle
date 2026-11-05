@@ -146,6 +146,10 @@ tasks.register("syncRimeIceData", Copy) {
     if (predictDbFile.exists()) {
         from(predictDbFile)
     }
+    // 简繁转换数据（rime-ice 的 traditionalization 依赖，桌面端 opencc 自带而移动端需随包）
+    from(rootProject.file("../native-core/data/opencc")) {
+        into "opencc"
+    }
     into "$imeAssetsRoot/ime-data"
     doLast {
         file("$imeAssetsRoot/ime-data").mkdirs()

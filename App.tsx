@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Platform, StatusBar} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {NativeModules, Platform, StatusBar} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import OnboardingScreen from './src/features/onboarding/OnboardingScreen';
 import SettingsScreen from './src/features/settings/SettingsScreen';
@@ -16,6 +16,20 @@ type Screen = 'onboarding' | 'settings' | 'voicetest';
 
 export default function App(): React.JSX.Element {
   const [screen, setScreen] = useState<Screen>('onboarding');
+
+  useEffect(() => {
+    // 工具栏设置键从键盘跳入：直达设置页（一次性标记）
+    const {KeyboardSettings} = NativeModules as {
+      KeyboardSettings: {getLaunchTarget(): Promise<string | null>};
+    };
+    KeyboardSettings.getLaunchTarget?.()
+      .then(target => {
+        if (target === 'settings') {
+          setScreen('settings');
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <SafeAreaProvider>

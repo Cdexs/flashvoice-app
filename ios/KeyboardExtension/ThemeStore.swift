@@ -25,6 +25,20 @@ enum ThemeStore {
         appGroup?.string(forKey: "themeMode") ?? "system"
     }
 
+    /// 工具栏日夜切换：写显式模式（light/dark）
+    static func setThemeMode(_ mode: String) {
+        appGroup?.set(mode, forKey: "themeMode")
+    }
+
+    /// 简繁切换（RIME traditionalization 运行时选项），默认简体
+    static var traditionalEnabled: Bool {
+        appGroup?.bool(forKey: "traditionalEnabled") ?? false
+    }
+
+    static func setTraditionalEnabled(_ on: Bool) {
+        appGroup?.set(on, forKey: "traditionalEnabled")
+    }
+
     /// 键盘键区行高（36-64，默认46，与 Android SettingsStore 同键名同范围）
     static var keyboardRowHeight: CGFloat {
         let h = appGroup?.integer(forKey: "keyboardHeightDp")

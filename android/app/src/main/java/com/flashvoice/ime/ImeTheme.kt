@@ -29,15 +29,19 @@ object ImeTheme {
         val popupBackground: Int,
     )
 
-    fun resolve(context: Context): Palette {
+    fun isDark(context: Context): Boolean {
         val mode = SettingsStore.prefs(context).getString(SettingsStore.KEY_THEME_MODE, MODE_SYSTEM)
             ?: MODE_SYSTEM
-        val dark = when (mode) {
+        return when (mode) {
             MODE_DARK -> true
             MODE_LIGHT -> false
             else -> (context.resources.configuration.uiMode and
                 Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
+    }
+
+    fun resolve(context: Context): Palette {
+        val dark = isDark(context)
         val key = if (dark) "dark" else "light"
         val json = context.assets.open("ime-config/theme.json").bufferedReader().use { it.readText() }
         val o = org.json.JSONObject(json).getJSONObject(key)

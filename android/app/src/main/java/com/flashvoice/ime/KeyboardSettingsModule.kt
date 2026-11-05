@@ -75,6 +75,14 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
         promise.resolve(map)
     }
 
+    /** 工具栏设置键跳转标记（一次性读取后清除） */
+    @ReactMethod
+    fun getLaunchTarget(promise: Promise) {
+        val target = com.flashvoice.MainActivity.launchTarget
+        com.flashvoice.MainActivity.launchTarget = null
+        promise.resolve(target)
+    }
+
     @ReactMethod
     fun setHaptics(value: Boolean) = SettingsStore.setHaptics(reactContext, value)
 

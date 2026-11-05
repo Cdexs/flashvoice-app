@@ -3,12 +3,17 @@ package com.flashvoice.ime
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
 import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
@@ -26,6 +31,8 @@ class FlashVoiceImeService : InputMethodService() {
 
     private var root: LinearLayout? = null
     private var panel: LinearLayout? = null
+    private var toolbar: ToolbarView? = null
+    private var sizePopup: PopupWindow? = null
     private var rootView: android.widget.FrameLayout? = null
     private var candidateBar: CandidateBarView? = null
     private var keyboard: KeyboardView? = null
@@ -52,6 +59,17 @@ class FlashVoiceImeService : InputMethodService() {
         val rowHeightDp = SettingsStore.keyboardRowHeight(this)
         val widthPct = SettingsStore.keyboardWidthPct(this)
 
+        val toolbar = ToolbarView(this).apply {
+            applyTheme(palette, ImeTheme.isDark(this@FlashVoiceImeService))
+            setTraditional(SettingsStore.traditionalEnabled(this@FlashVoiceImeService))
+            callbacks = object : ToolbarView.Callbacks {
+                override fun onThemeToggle() = toggleTheme()
+                override fun onSettings() = openAppSettings()
+                override fun onTraditionalToggle() = toggleTraditional()
+                override fun onSizeSettings() = showSizePopup()
+            }
+        }
+
         val bar = CandidateBarView(this)
         val kb = KeyboardView(this, rowHeightDp)
         bar.applyTheme(palette)
@@ -71,6 +89,7 @@ class FlashVoiceImeService : InputMethodService() {
 
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(toolbar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(34)))
             addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
             addView(kb, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
@@ -95,10 +114,111 @@ class FlashVoiceImeService : InputMethodService() {
 
         candidateBar = bar
         keyboard = kb
+        this.toolbar = toolbar
         this.panel = panel
         rootView = root
         cachedUiSig = uiSignature()
         return root
+    }
+
+    // ---- 工具栏动作 ----
+
+    private fun toggleTheme() {
+        val nowDark = ImeTheme.isDark(this)
+        // 写显式模式（覆盖跟随系统），主题纯 UI 变更即时重建
+        SettingsStore.setThemeMode(this, if (nowDark) ImeTheme.MODE_LIGHT else ImeTheme.MODE_DARK)
+        rebuildInputView()
+    }
+
+    private fun toggleTraditional() {
+        val v = !SettingsStore.traditionalEnabled(this)
+        SettingsStore.setTraditional(this, v)
+        if (RimeEngine.ready) {
+            RimeEngine.setOption("traditionalization", v)
+        }
+        toolbar?.setTraditional(v)
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(this, com.flashvoice.MainActivity::class.java)
+                .addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                )
+                .putExtra(EXTRA_LAUNCH_SCREEN, "settings"),
+        )
+    }
+
+    /** 键盘大小即时调节弹窗（window 定位，重建输入视图后仍存活） */
+    private fun showSizePopup() {
+        val anchor = rootView ?: return
+        val context = this
+        val palette = ImeTheme.resolve(context)
+        val valueViews = mutableListOf<TextView>()
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setBackgroundColor(palette.popupBackground)
+        }
+
+        fun refresh() {
+            valueViews.getOrNull(0)?.text = "${SettingsStore.keyboardRowHeight(context)}dp"
+            valueViews.getOrNull(1)?.text = "${SettingsStore.keyboardWidthPct(context)}%"
+            rebuildInputView()
+        }
+
+        fun row(label: String, minus: () -> Unit, plus: () -> Unit): LinearLayout {
+            val l = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            fun btn(text: String, onClick: () -> Unit) = TextView(context).apply {
+                this.text = text
+                textSize = 18f
+                setTextColor(palette.keyText)
+                setPadding(dp(14), dp(6), dp(14), dp(6))
+                setOnClickListener { onClick(); refresh() }
+            }
+            val value = TextView(context).apply {
+                textSize = 14f
+                gravity = Gravity.CENTER_VERTICAL
+                minWidth = dp(56)
+                setTextColor(palette.keyText)
+            }
+            valueViews.add(value)
+            l.addView(TextView(context).apply {
+                text = label; textSize = 14f
+                setTextColor(palette.keySecondaryText)
+                gravity = Gravity.CENTER_VERTICAL
+            })
+            l.addView(btn("  －  ") { minus() })
+            l.addView(value)
+            l.addView(btn("  ＋  ") { plus() })
+            return l
+        }
+        content.addView(row("高度",
+            { SettingsStore.setKeyboardHeight(context, SettingsStore.keyboardRowHeight(context) - 2) },
+            { SettingsStore.setKeyboardHeight(context, SettingsStore.keyboardRowHeight(context) + 2) }))
+        content.addView(row("宽度",
+            { SettingsStore.setKeyboardWidth(context, SettingsStore.keyboardWidthPct(context) - 5) },
+            { SettingsStore.setKeyboardWidth(context, SettingsStore.keyboardWidthPct(context) + 5) }))
+
+        sizePopup?.dismiss()
+        val popup = PopupWindow(
+            content,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            true,
+        )
+        popup.isOutsideTouchable = true
+        popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        sizePopup = popup
+        refresh() // 初始化标签 + 立即生效（弹窗为 window 定位，不受输入视图重建影响）
+        popup.showAtLocation(anchor, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL, 0, dp(38))
+    }
+
+    private fun rebuildInputView() {
+        setInputView(onCreateInputView())
+        if (RimeEngine.ready) refreshState()
     }
 
     override fun onStartInputView(info: android.view.inputmethod.EditorInfo?, restarting: Boolean) {
@@ -112,6 +232,9 @@ class FlashVoiceImeService : InputMethodService() {
         keyboard?.resetShift()
         ensureEngineAsync()
         if (RimeEngine.ready) {
+            // 恢复用户运行时选项（简繁）
+            RimeEngine.setOption("traditionalization", SettingsStore.traditionalEnabled(this))
+            toolbar?.setTraditional(SettingsStore.traditionalEnabled(this))
             RimeEngine.clearComposition()
             refreshState()
         }
@@ -307,4 +430,9 @@ class FlashVoiceImeService : InputMethodService() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    companion object {
+        /** 工具栏设置键跳转主 App 时携带的初始屏标记 */
+        const val EXTRA_LAUNCH_SCREEN = "launch_screen"
+    }
 }

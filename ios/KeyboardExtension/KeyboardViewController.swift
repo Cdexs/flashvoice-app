@@ -6,6 +6,7 @@ final class KeyboardViewController: UIInputViewController {
     private var session: Int64 = 0
 
     private let candidateBar = CandidateBarView(frame: .zero)
+    private let toolbar = KeyboardToolbarView(frame: .zero)
     private let keyboard = KeyboardView(frame: .zero)
     private var cachedConfigVersion = -1
     private var engineReady = false
@@ -14,16 +15,38 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        toolbar.translatesAutoresizingMaskIntoConstraints = false
         candidateBar.translatesAutoresizingMaskIntoConstraints = false
         keyboard.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(toolbar)
         view.addSubview(candidateBar)
         view.addSubview(keyboard)
         NSLayoutConstraint.activate([
-            candidateBar.topAnchor.constraint(equalTo: view.topAnchor),
+            toolbar.topAnchor.constraint(equalTo: view.topAnchor),
+            toolbar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            toolbar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            candidateBar.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
             keyboard.topAnchor.constraint(equalTo: candidateBar.bottomAnchor),
             keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         applyKeyboardSize()
+
+        toolbar.onThemeToggle = { [weak self] in
+            guard let self else { return }
+            // 切换显式日夜模式（覆盖跟随系统），立即重着色
+            ThemeStore.setThemeMode(
+                UIScreen.main.traitCollection.userInterfaceStyle == .dark ? "light" : "dark")
+            self.applyTheme()
+        }
+        toolbar.onTraditionalToggle = { [weak self] in
+            guard let self else { return }
+            let on = !ThemeStore.traditionalEnabled
+            ThemeStore.setTraditionalEnabled(on)
+            self.rime.setOption("traditionalization", value: on, session: self.session)
+            self.toolbar.setTraditional(on)
+        }
+        toolbar.onSizeSettings = { [weak self] in self?.showSizeAlert() }
+        toolbar.onSettings = { [weak self] in self?.showSettingsHint() }
 
         candidateBar.onCandidateClick = { [weak self] index in
             guard let self, self.rime.selectCandidate(index, session: self.session) else { return }
@@ -38,12 +61,45 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    // MARK: - 工具栏动作
+
+    /// 键盘大小：预设档位（高度 40/46/54，宽度 85/92/100）
+    private func showSizeAlert() {
+        let alert = UIAlertController(title: "键盘大小", message: nil, preferredStyle: .actionSheet)
+        let heights: [(String, CGFloat)] = [("高度·小", 40), ("高度·标准", 46), ("高度·大", 54)]
+        let widths: [(String, CGFloat)] = [("宽度·85%", 85), ("宽度·92%", 92), ("宽度·100%", 100)]
+        for (title, h) in heights {
+            alert.addAction(UIAlertAction(title: "\(title)（\(Int(h))dp）", style: .default) { _ in
+                ThemeStore.appGroup?.set(Int(h), forKey: "keyboardHeightDp")
+                self.applyKeyboardSize(force: true)
+            })
+        }
+        for (title, w) in widths {
+            alert.addAction(UIAlertAction(title: title, style: .default) { _ in
+                ThemeStore.appGroup?.set(Int(w), forKey: "keyboardWidthPct")
+                self.applyKeyboardSize(force: true)
+            })
+        }
+        alert.addAction(UIAlertAction(title: "取消", style: .cancel))
+        present(alert, animated: true)
+    }
+
+    /// iOS 键盘扩展无法打开宿主 App（openURL 受限），给出引导提示
+    private func showSettingsHint() {
+        let alert = UIAlertController(
+            title: "设置",
+            message: "请打开 FlashVoice 主应用进行完整设置（语音网关、模糊音、主题等）",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "知道了", style: .default))
+        present(alert, animated: true)
+    }
+
     /// 键盘尺寸（宽高可调）：宽度按占屏百分比居中，高度 = 行高×4行 + 间距
-    private func applyKeyboardSize() {
+    private func applyKeyboardSize(force: Bool = false) {
         let rowH = ThemeStore.keyboardRowHeight
         let pct = ThemeStore.keyboardWidthPct
         let sig = "\(rowH)|\(pct)"
-        guard sig != cachedSizeSig else { return }
+        guard force || sig != cachedSizeSig else { return }
         cachedSizeSig = sig
 
         NSLayoutConstraint.deactivate(sizeConstraints)
@@ -68,6 +124,10 @@ final class KeyboardViewController: UIInputViewController {
         applyKeyboardSize()
         ensureEngine()
         if engineReady {
+            // 恢复用户运行时选项（简繁）
+            rime.setOption("traditionalization",
+                           value: ThemeStore.traditionalEnabled, session: session)
+            toolbar.setTraditional(ThemeStore.traditionalEnabled)
             rime.clearComposition(session)
             refreshState()
         }

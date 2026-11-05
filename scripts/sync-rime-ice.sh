@@ -22,5 +22,13 @@ if [ -f "$PREDICT_DB" ]; then
   echo "=== predict.db included ==="
 fi
 
+# 简繁转换数据（rime-ice traditionalization 依赖）
+OPENCC_DIR="$REPO_ROOT/native-core/data/opencc"
+if [ -d "$OPENCC_DIR" ]; then
+  mkdir -p "$DEST/opencc"
+  cp "$OPENCC_DIR"/*.json "$OPENCC_DIR"/*.ocd2 "$DEST/opencc/"
+  echo "=== opencc s2t data included ==="
+fi
+
 echo "=== synced rime-ice@$VERSION -> $DEST ==="
 du -sh "$DEST"
