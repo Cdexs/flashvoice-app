@@ -54,6 +54,34 @@
 | **iOS 键盘扩展** | ❌ **Apple 限制：键盘扩展无法访问麦克风**（Full Access 只放网络） |
 | iOS 分期 | P2.1：主 App 内语音（RN LiveKit，mac 阶段接 @livekit/react-native），结果复制/分享；键盘麦克风键隐藏。P2.2 方案评估：键盘唤起主 App 录音回传（openURL/共享容器）或等待 Apple 政策 |
 
+### P2-M3 定案（2026-11-06）
+
+**结论：iOS 键盘内语音输入不可行，语音能力放在 RN 主应用。**
+
+依据：AVAudioSession 采集在键盘扩展进程内被系统拒绝（无麦克风权限弹窗机制、
+Info.plist 的麦克风用途声明对扩展无效），行业实现（搜狗/Gboard iOS）均为
+"主应用/系统输入面板承载录音"，键盘内直接录音不存在合法路径。
+
+既定路径：
+1. **P2-M2（已实现 Android 侧）**：RN 主应用语音测试页（`src/features/voice/VoiceTestScreen.tsx`，
+   与键盘同一网关契约），iOS 侧待 mac 机器 `pod install`（@livekit/react-native 已入 package.json）。
+2. **P2-M4（已实现）**：`scripts/mock-asr-agent/`（livekit-server-sdk）——mock ASR 网关
+   （sendData 按契约广播 partial/final 序列）+ Token 生成器，配合 `livekit-server --dev` 联调。
+3. **iOS 端上屏路径（P2-M3 后续，需产品决策）**：主 App 语音结果 → 共享剪贴板/分享面板，
+   用户粘贴进目标应用；或评估 URL Scheme 唤起回填（受目标 App 限制，覆盖率低）。
+
+### 本地联调步骤（Android 真机）
+
+```bash
+# 1) 本机跑 LiveKit Server（开发模式，下载 livekit-server 二进制或 docker）
+livekit-server --dev
+# 2) 跑 mock ASR Agent
+cd scripts/mock-asr-agent && npm i && node mock-agent.js
+# 3) 生成 Token（给手机设置页/测试页粘贴；URL 用电脑局域网 IP）
+node make-token.js --room voice --url wss://<PC-LAN-IP>:7880
+# 4) 手机与电脑同一局域网，按 phase2-plan §3 测试键盘 🎤，或设置页进"语音输入测试页"
+```
+
 ## 5. 设置项（新增，SharedPreferences / App Group）
 
 | 键 | 说明 |

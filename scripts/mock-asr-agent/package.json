@@ -1,0 +1,13 @@
+{
+  "name": "flashvoice-mock-asr-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FlashVoice mock ASR gateway: joins LiveKit rooms via server API and sends fake asr.partial/final messages per docs/phase2-plan.md §2",
+  "scripts": {
+    "start": "node mock-agent.js",
+    "token": "node make-token.js"
+  },
+  "dependencies": {
+    "livekit-server-sdk": "^2.9.0"
+  }
+}

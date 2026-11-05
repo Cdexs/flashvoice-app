@@ -44,7 +44,13 @@ const THEME_OPTIONS: {id: ThemeMode; label: string}[] = [
   {id: 'dark', label: '黑夜'},
 ];
 
-export default function SettingsScreen({onBack}: {onBack: () => void}) {
+export default function SettingsScreen({
+  onBack,
+  onGoVoiceTest,
+}: {
+  onBack: () => void;
+  onGoVoiceTest?: () => void;
+}) {
   const [themeMode, setThemeMode] = useState<ThemeMode>('system');
   const [fuzzy, setFuzzy] = useState<Set<string>>(new Set());
   const [predict, setPredictState] = useState(true);
@@ -273,6 +279,9 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
           <Text style={styles.hint}>
             iOS 键盘扩展无麦克风权限（系统限制），语音输入暂在主应用内提供
           </Text>
+        )}
+        {Platform.OS === 'android' && onGoVoiceTest && (
+          <Button title="打开语音输入测试页 →" onPress={onGoVoiceTest} />
         )}
       </View>
 
