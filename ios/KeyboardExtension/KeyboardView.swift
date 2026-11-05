@@ -52,7 +52,12 @@ final class KeyboardView: UIView {
 
     private func parse(rows: [[String: Any]]) -> [[KeySpec]] {
         rows.map { row in
-            row.map { spec in
+            row.compactMap { spec in
+                // 平台过滤：如麦克风键仅 Android（iOS 键盘扩展无麦克风权限）
+                if let platforms = spec["platforms"] as? [String],
+                   !platforms.contains("ios") {
+                    return nil
+                }
                 let k = spec["k"] as? String ?? ""
                 return KeySpec(
                     key: k,

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import {FUZZY_PAIRS, type ThemeMode} from '../../shared/imeConfig';
@@ -30,6 +31,9 @@ const {KeyboardSettings} = NativeModules as {
     setKeyboardWidth(pct: number): void;
     setHaptics(value: boolean): void;
     setSound(value: boolean): void;
+    setVoiceGateway(url: string): void;
+    setVoiceToken(token: string): void;
+    getVoiceConfig(): Promise<{gatewayUrl: string; hasToken: boolean}>;
     getDeployStatus(): Promise<{bundledVersion: string; dataReady: boolean}>;
   };
 };
@@ -48,6 +52,9 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
   const [widthPct, setWidthPct] = useState(100);
   const [haptics, setHaptics] = useState(true);
   const [sound, setSound] = useState(false);
+  const [gatewayUrl, setGatewayUrl] = useState('');
+  const [token, setToken] = useState('');
+  const [hasToken, setHasToken] = useState(false);
   const [deploy, setDeploy] = useState<{
     bundledVersion: string;
     dataReady: boolean;
@@ -64,6 +71,13 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
       setHaptics(s.haptics ?? true);
       setSound(s.sound ?? false);
       setDeploy(await KeyboardSettings.getDeployStatus());
+      try {
+        const v = await KeyboardSettings.getVoiceConfig();
+        setGatewayUrl(v.gatewayUrl ?? '');
+        setHasToken(v.hasToken ?? false);
+      } catch {
+        // 模块未就绪时静默
+      }
     } catch {
       // 模块未就绪时静默（iOS/macOS 构建前）
     }
@@ -218,6 +232,50 @@ export default function SettingsScreen({onBack}: {onBack: () => void}) {
         </View>
       </View>
 
+      <Text style={styles.section}>语音输入（LiveKit → ASR 网关）</Text>
+      <View style={styles.card}>
+        <Text style={styles.hint}>
+          LiveKit 服务器地址（由后端提供，wss:// 开头）
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={gatewayUrl}
+          onChangeText={setGatewayUrl}
+          placeholder="wss://your-livekit-server"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <Text style={styles.hint}>
+          Access Token（JWT，含房间与发布权限；{hasToken ? '已设置 ✔' : '未设置'}）
+        </Text>
+        <TextInput
+          style={styles.input}
+          value={token}
+          onChangeText={setToken}
+          placeholder={hasToken ? '留空保持不变' : '粘贴后端签发的 Token'}
+          autoCapitalize="none"
+          autoCorrect={false}
+          secureTextEntry
+          multiline
+        />
+        <Button
+          title="保存语音配置"
+          onPress={() => {
+            KeyboardSettings.setVoiceGateway?.(gatewayUrl.trim());
+            if (token.trim().length > 0) {
+              KeyboardSettings.setVoiceToken?.(token.trim());
+              setToken('');
+              setHasToken(true);
+            }
+          }}
+        />
+        {Platform.OS === 'ios' && (
+          <Text style={styles.hint}>
+            iOS 键盘扩展无麦克风权限（系统限制），语音输入暂在主应用内提供
+          </Text>
+        )}
+      </View>
+
       <Text style={styles.section}>诊断</Text>
       <View style={styles.card}>
         <Text style={styles.hint}>
@@ -242,4 +300,13 @@ const styles = StyleSheet.create({
   stepperValue: {fontSize: 15, fontWeight: '600', color: '#222', minWidth: 56, textAlign: 'center'},
   itemText: {fontSize: 16, color: '#222'},
   hint: {fontSize: 12, color: '#889', lineHeight: 18},
+  input: {
+    borderWidth: 1,
+    borderColor: '#D8DCE3',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
+    color: '#222',
+  },
 });

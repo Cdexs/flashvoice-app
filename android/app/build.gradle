@@ -111,6 +111,9 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
+    // FlashVoice: LiveKit 语音输入（第二阶段，键盘内 ASR）
+    implementation("io.livekit:livekit-android:2.30.0")
+
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
     } else {

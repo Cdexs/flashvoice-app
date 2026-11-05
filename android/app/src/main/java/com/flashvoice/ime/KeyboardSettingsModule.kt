@@ -61,6 +61,21 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
     fun setKeyboardWidth(pct: Int) = SettingsStore.setKeyboardWidth(reactContext, pct)
 
     @ReactMethod
+    fun setVoiceGateway(url: String) = SettingsStore.setVoiceGateway(reactContext, url)
+
+    @ReactMethod
+    fun setVoiceToken(token: String) = SettingsStore.setVoiceToken(reactContext, token)
+
+    /** 语音配置状态（Token 不回传明文，只回是否已设置） */
+    @ReactMethod
+    fun getVoiceConfig(promise: Promise) {
+        val map = WritableNativeMap()
+        map.putString("gatewayUrl", SettingsStore.voiceGateway(reactContext))
+        map.putBoolean("hasToken", SettingsStore.voiceToken(reactContext).isNotEmpty())
+        promise.resolve(map)
+    }
+
+    @ReactMethod
     fun setHaptics(value: Boolean) = SettingsStore.setHaptics(reactContext, value)
 
     @ReactMethod

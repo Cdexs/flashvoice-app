@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 第二阶段：键盘语音输入（LiveKit → ASR 网关） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
       android:name=".MainApplication"
@@ -37,5 +39,12 @@
           android:name="android.view.im"
           android:resource="@xml/method" />
       </service>
+
+      <!-- 语音权限请求（IME 无 Activity 上下文，经透明页申请麦克风） -->
+      <activity
+        android:name=".ime.VoicePermissionActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

@@ -22,7 +22,7 @@ enum class ShiftState { OFF, SINGLE, LOCK }
 
 class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStore.DEFAULT_ROW_HEIGHT_DP) : LinearLayout(context) {
 
-    enum class KeyAction { LETTER, SHIFT, BACKSPACE, SPACE, ENTER, SYM_TOGGLE, BACK_TO_MAIN, CHAR }
+    enum class KeyAction { LETTER, SHIFT, BACKSPACE, SPACE, ENTER, SYM_TOGGLE, BACK_TO_MAIN, MIC, CHAR }
 
     var onKey: ((action: KeyAction, label: String) -> Unit)? = null
     var onShiftStateChange: ((ShiftState) -> Unit)? = null
@@ -40,6 +40,7 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
 
     private val keys = mutableListOf<KeyView>()
     private val spaceKeyViews = mutableListOf<KeyView>()
+    private var micActive = false
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -78,6 +79,12 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
     /** 空格键文案：组合中显示首选候选 */
     fun setSpaceLabel(label: String) {
         spaceKeyViews.forEach { it.label = label; it.invalidate() }
+    }
+
+    /** 语音键激活态（聆听中高亮） */
+    fun setMicActive(active: Boolean) {
+        micActive = active
+        keys.forEach { if (it.action == KeyAction.MIC) it.invalidate() }
     }
 
     fun toggleSecondary() {
@@ -178,6 +185,7 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
                 "enter" -> KeyAction.ENTER
                 "sym" -> KeyAction.SYM_TOGGLE
                 "backToMain" -> KeyAction.BACK_TO_MAIN
+                "mic" -> KeyAction.MIC
                 else ->
                     if (k.length == 1 && k[0] in 'a'..'z') KeyAction.LETTER
                     else KeyAction.CHAR
@@ -198,6 +206,7 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
             rect.set(0f, 0f, w, h - dp(2))
             bgPaint.color = when {
                 isPressed -> palette.keyBackgroundPressed
+                action == KeyAction.MIC && micActive -> palette.candidateHighlighted
                 isSpecial -> palette.specialKeyBackground
                 else -> palette.keyBackground
             }
@@ -208,6 +217,8 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
                     ShiftState.OFF -> palette.keySecondaryText
                     else -> palette.candidateHighlighted
                 }
+            } else if (action == KeyAction.MIC && micActive) {
+                textPaint.color = palette.candidateBarBackground
             } else {
                 textPaint.color =
                     if (isSpecial) palette.specialKeyText else palette.keyText

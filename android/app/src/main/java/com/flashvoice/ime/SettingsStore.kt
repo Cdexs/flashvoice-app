@@ -78,6 +78,31 @@ object SettingsStore {
         putInt(KEY_KEYBOARD_WIDTH, pct.coerceIn(80, 100))
     }
 
+    // ---- 语音输入（第二阶段）----
+    // Token 属运行时凭据：仅存设备本地 prefs，不进 snapshot（防外泄），不入仓库
+    const val KEY_VOICE_GATEWAY_URL = "voiceGatewayUrl"
+    const val KEY_VOICE_TOKEN = "voiceToken"
+
+    fun setVoiceGateway(context: Context, url: String) = edit(context) {
+        putString(KEY_VOICE_GATEWAY_URL, url.trim())
+    }
+
+    fun setVoiceToken(context: Context, token: String) = edit(context) {
+        putString(KEY_VOICE_TOKEN, token.trim())
+    }
+
+    fun voiceConfigured(context: Context): Boolean {
+        val p = prefs(context)
+        return !p.getString(KEY_VOICE_GATEWAY_URL, "").isNullOrBlank() &&
+            !p.getString(KEY_VOICE_TOKEN, "").isNullOrBlank()
+    }
+
+    fun voiceGateway(context: Context): String =
+        prefs(context).getString(KEY_VOICE_GATEWAY_URL, "") ?: ""
+
+    fun voiceToken(context: Context): String =
+        prefs(context).getString(KEY_VOICE_TOKEN, "") ?: ""
+
     fun setHaptics(context: Context, value: Boolean) = edit(context) {
         putBoolean(KEY_HAPTICS, value)
     }

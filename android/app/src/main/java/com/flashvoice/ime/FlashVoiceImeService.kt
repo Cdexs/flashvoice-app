@@ -1,12 +1,15 @@
 package com.flashvoice.ime
 
-import android.content.Context
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.widget.LinearLayout
+import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
 /**
@@ -115,9 +118,16 @@ class FlashVoiceImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        voiceController?.stop()
         RimeEngine.clearComposition()
         candidateBar?.clear()
         super.onFinishInputView(finishingInput)
+    }
+
+    override fun onDestroy() {
+        voiceController?.release()
+        voiceController = null
+        super.onDestroy()
     }
 
     // ---- 引擎就绪/配置同步 ----
@@ -162,6 +172,68 @@ class FlashVoiceImeService : InputMethodService() {
         }
     }
 
+    // ---- 语音输入（第二阶段：LiveKit → ASR 网关）----
+
+    private var voiceController: VoiceInputController? = null
+
+    private fun getVoiceController(): VoiceInputController {
+        voiceController?.let { return it }
+        val controller = VoiceInputController(applicationContext)
+        controller.onPartial = { text ->
+            mainHandler.post { candidateBar?.showHint("🎤 $text") }
+        }
+        controller.onFinal = { text ->
+            mainHandler.post {
+                currentInputConnection?.commitText(text, 1)
+                refreshState()
+            }
+        }
+        controller.onStateChanged = { state, error ->
+            mainHandler.post {
+                keyboard?.setMicActive(state == VoiceInputController.State.LISTENING)
+                when (state) {
+                    VoiceInputController.State.CONNECTING ->
+                        candidateBar?.showHint("语音连接中…")
+                    VoiceInputController.State.LISTENING ->
+                        candidateBar?.showHint("🎤 聆听中，再说一句…")
+                    VoiceInputController.State.IDLE -> {
+                        if (error != null) {
+                            candidateBar?.showHint(error)
+                            mainHandler.postDelayed({ refreshState() }, 3000)
+                        } else {
+                            refreshState()
+                        }
+                    }
+                }
+            }
+        }
+        voiceController = controller
+        return controller
+    }
+
+    private fun onMicKey() {
+        val controller = getVoiceController()
+        if (controller.isBusy) {
+            controller.stop()
+            return
+        }
+        if (!SettingsStore.voiceConfigured(this)) {
+            candidateBar?.showHint("未配置语音网关：请打开 FlashVoice 应用设置")
+            mainHandler.postDelayed({ refreshState() }, 3000)
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            startActivity(
+                Intent(this, VoicePermissionActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            return
+        }
+        controller.start(SettingsStore.voiceGateway(this), SettingsStore.voiceToken(this))
+    }
+
     // ---- 按键处理 ----
 
     private fun handleKey(action: KeyboardView.KeyAction, label: String) {
@@ -194,6 +266,7 @@ class FlashVoiceImeService : InputMethodService() {
             }
             KeyboardView.KeyAction.SYM_TOGGLE -> keyboard?.toggleSecondary()
             KeyboardView.KeyAction.BACK_TO_MAIN -> keyboard?.toggleSecondary()
+            KeyboardView.KeyAction.MIC -> onMicKey()
             KeyboardView.KeyAction.SHIFT -> {
                 // 三态循环由 KeyboardView 内部处理；这里只需刷新（空格键文案不变）
             }
