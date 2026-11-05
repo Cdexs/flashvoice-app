@@ -29,6 +29,9 @@ React Native 主应用（引导/设置），键盘面板两端原生实现（And
 git clone git@github.com:<you>/flashvoice.git
 cd flashvoice
 git submodule update --init --recursive
+
+# 启用提交护栏（敏感信息扫描，每台机器一次）
+git config core.hooksPath scripts/githooks
 ```
 
 ## Android 构建步骤（Windows，已验证环境）

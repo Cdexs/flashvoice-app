@@ -8,6 +8,10 @@
 ```bash
 git clone git@github.com:<you>/flashvoice.git && cd flashvoice
 git submodule update --init --recursive   # vendor/librime、rime-ice 等
+
+# 启用提交护栏（敏感信息扫描，每台机器一次）
+git config core.hooksPath scripts/githooks
+
 brew install cmake ninja
 node -v && npm ci                          # RN 依赖
 ```
