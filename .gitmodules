@@ -10,6 +10,7 @@
 [submodule "vendor/librime"]
 	path = vendor/librime
 	url = https://github.com/rime/librime.git
+	ignore = dirty
 [submodule "vendor/librime-lua-deps"]
 	path = vendor/librime-lua-deps
 	url = https://github.com/hchunhui/librime-lua.git

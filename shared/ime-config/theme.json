@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "comment": "键盘色板单一事实源：Android assets/ime-config + iOS bundle 由构建同步此文件（方案 §4.4）",
+  "light": {
+    "keyboardBackground": "#EFF1F5",
+    "keyBackground": "#FFFFFF",
+    "keyBackgroundPressed": "#C9D2DE",
+    "keyText": "#1A1D23",
+    "keySecondaryText": "#5A6072",
+    "specialKeyBackground": "#DDE2EA",
+    "specialKeyText": "#2A2E38",
+    "candidateBarBackground": "#F7F8FA",
+    "candidateText": "#1A1D23",
+    "candidateHighlighted": "#1A73E8",
+    "composingText": "#1A73E8",
+    "divider": "#D8DCE3",
+    "popupBackground": "#FFFFFF"
+  },
+  "dark": {
+    "keyboardBackground": "#1B1E24",
+    "keyBackground": "#2A2E37",
+    "keyBackgroundPressed": "#454B58",
+    "keyText": "#E8EAED",
+    "keySecondaryText": "#9AA0AA",
+    "specialKeyBackground": "#23262D",
+    "specialKeyText": "#C6CBD4",
+    "candidateBarBackground": "#171A1F",
+    "candidateText": "#E8EAED",
+    "candidateHighlighted": "#8AB4F8",
+    "composingText": "#8AB4F8",
+    "divider": "#2A2E37",
+    "popupBackground": "#2A2E37"
+  }
+}

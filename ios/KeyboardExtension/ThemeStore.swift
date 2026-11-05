@@ -1,0 +1,96 @@
+// FlashVoice iOS: 主题与设置存取
+// 色板单一事实源 = bundle 内 ime-config/theme.json（与 Android assets 同一文件）
+import UIKit
+
+struct FVPalette {
+    let keyboardBackground: UIColor
+    let keyBackground: UIColor
+    let keyBackgroundPressed: UIColor
+    let keyText: UIColor
+    let keySecondaryText: UIColor
+    let specialKeyBackground: UIColor
+    let specialKeyText: UIColor
+    let candidateBarBackground: UIColor
+    let candidateText: UIColor
+    let candidateHighlighted: UIColor
+    let composingText: UIColor
+    let divider: UIColor
+}
+
+enum ThemeStore {
+    /// App Group 共享存储（与主 App 同步，键名与 Android SharedPreferences 一致）
+    static let appGroup = UserDefaults(suiteName: "group.com.flashvoice.shared")
+
+    static var themeMode: String {
+        appGroup?.string(forKey: "themeMode") ?? "system"
+    }
+
+    static func resolve() -> FVPalette {
+        let dark: Bool
+        switch themeMode {
+        case "dark": dark = true
+        case "light": dark = false
+        default:
+            dark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
+        }
+        guard
+            let url = Bundle(for: KeyboardViewController.self)
+                .url(forResource: "theme", withExtension: "json", subdirectory: "ime-config"),
+            let data = try? Data(contentsOf: url),
+            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let palette = root[dark ? "dark" : "light"] as? [String: String]
+        else { return .fallback(dark: dark) }
+        func c(_ name: String) -> UIColor {
+            UIColor(hex: palette[name] ?? "#000000")
+        }
+        return FVPalette(
+            keyboardBackground: c("keyboardBackground"),
+            keyBackground: c("keyBackground"),
+            keyBackgroundPressed: c("keyBackgroundPressed"),
+            keyText: c("keyText"),
+            keySecondaryText: c("keySecondaryText"),
+            specialKeyBackground: c("specialKeyBackground"),
+            specialKeyText: c("specialKeyText"),
+            candidateBarBackground: c("candidateBarBackground"),
+            candidateText: c("candidateText"),
+            candidateHighlighted: c("candidateHighlighted"),
+            composingText: c("composingText"),
+            divider: c("divider")
+        )
+    }
+}
+
+extension UIColor {
+    convenience init(hex: String) {
+        var value: UInt64 = 0
+        Scanner(string: hex.replacingOccurrences(of: "#", with: ""))
+            .scanHexInt64(&value)
+        self.init(
+            red: CGFloat((value >> 16) & 0xFF) / 255,
+            green: CGFloat((value >> 8) & 0xFF) / 255,
+            blue: CGFloat(value & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
+
+extension FVPalette {
+    /// 主题 JSON 缺失时的兜底（不应常态出现）
+    static func fallback(dark: Bool) -> FVPalette {
+        dark
+            ? FVPalette(
+                keyboardBackground: UIColor(hex: "#1B1E24"), keyBackground: UIColor(hex: "#2A2E37"),
+                keyBackgroundPressed: UIColor(hex: "#454B58"), keyText: UIColor(hex: "#E8EAED"),
+                keySecondaryText: UIColor(hex: "#9AA0AA"), specialKeyBackground: UIColor(hex: "#23262D"),
+                specialKeyText: UIColor(hex: "#C6CBD4"), candidateBarBackground: UIColor(hex: "#171A1F"),
+                candidateText: UIColor(hex: "#E8EAED"), candidateHighlighted: UIColor(hex: "#8AB4F8"),
+                composingText: UIColor(hex: "#8AB4F8"), divider: UIColor(hex: "#2A2E37"))
+            : FVPalette(
+                keyboardBackground: UIColor(hex: "#EFF1F5"), keyBackground: UIColor(hex: "#FFFFFF"),
+                keyBackgroundPressed: UIColor(hex: "#C9D2DE"), keyText: UIColor(hex: "#1A1D23"),
+                keySecondaryText: UIColor(hex: "#5A6072"), specialKeyBackground: UIColor(hex: "#DDE2EA"),
+                specialKeyText: UIColor(hex: "#2A2E38"), candidateBarBackground: UIColor(hex: "#F7F8FA"),
+                candidateText: UIColor(hex: "#1A1D23"), candidateHighlighted: UIColor(hex: "#1A73E8"),
+                composingText: UIColor(hex: "#1A73E8"), divider: UIColor(hex: "#D8DCE3"))
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "comment": "模糊音对定义：rules 为 rime derive 规则，部署器插入到 user 目录 rime_ice.schema.yaml 的 algebra 段（方案 §4.5）",
+  "fuzzyPairs": [
+    { "id": "zh_z", "label": "zh = z（ch=c、sh=s）", "rules": ["- derive/^([zcs])h/$1/", "- derive/^([zcs])([^h])/$1h$2/"] },
+    { "id": "n_l", "label": "n = l", "rules": ["- derive/^l/n/", "- derive/^n/l/"] },
+    { "id": "f_h", "label": "f = h", "rules": ["- derive/^f/h/", "- derive/^h/f/"] },
+    { "id": "l_r", "label": "l = r", "rules": ["- derive/^l/r/", "- derive/^r/l/"] },
+    { "id": "an_ang", "label": "an = ang", "rules": ["- derive/ang$/an/", "- derive/an$/ang/"] },
+    { "id": "en_eng", "label": "en = eng", "rules": ["- derive/eng$/en/", "- derive/en$/eng/"] },
+    { "id": "in_ing", "label": "in = ing", "rules": ["- derive/in$/ing/", "- derive/ing$/in/"] },
+    { "id": "ian_iang", "label": "ian = iang", "rules": ["- derive/ian$/iang/", "- derive/iang$/ian/"] },
+    { "id": "uan_uang", "label": "uan = uang", "rules": ["- derive/uan$/uang/", "- derive/uang$/uan/"] }
+  ]
+}

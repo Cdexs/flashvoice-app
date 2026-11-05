@@ -1,0 +1,86 @@
+package com.flashvoice.ime
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+/**
+ * 键盘设置存取（SharedPreferences）。
+ * RN 主应用通过 KeyboardSettingsModule 读写同一个 prefs；
+ * iOS 对应 App Group UserDefaults。改动 configVersion 会自增，
+ * 键盘 onStartInputView 时据此检测变更并重部署。
+ */
+object SettingsStore {
+    private const val PREFS = "flashvoice_settings"
+
+    const val KEY_THEME_MODE = "themeMode"          // system | light | dark
+    const val KEY_FUZZY_ENABLED = "fuzzyEnabled"    // Set<String> pair id
+    const val KEY_HAPTICS = "haptics"
+    const val KEY_SOUND = "sound"
+    const val KEY_CONFIG_VERSION = "configVersion"
+    const val KEY_DATA_VERSION = "dataVersion"      // 已部署的 rime-ice 版本
+
+    data class FuzzyPair(val id: String, val label: String, val rules: List<String>)
+
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** 读全部设置（供 RN 模块/键盘使用） */
+    fun snapshot(context: Context): Map<String, Any> {
+        val p = prefs(context)
+        return mapOf(
+            KEY_THEME_MODE to (p.getString(KEY_THEME_MODE, "system") ?: "system"),
+            KEY_FUZZY_ENABLED to (p.getStringSet(KEY_FUZZY_ENABLED, emptySet())?.toSet() ?: emptySet<String>()),
+            KEY_HAPTICS to p.getBoolean(KEY_HAPTICS, true),
+            KEY_SOUND to p.getBoolean(KEY_SOUND, false),
+            KEY_CONFIG_VERSION to p.getInt(KEY_CONFIG_VERSION, 0),
+            KEY_DATA_VERSION to (p.getString(KEY_DATA_VERSION, "") ?: ""),
+        )
+    }
+
+    fun setThemeMode(context: Context, mode: String) = editAndBump(context) {
+        putString(KEY_THEME_MODE, mode)
+    }
+
+    fun setFuzzyEnabled(context: Context, ids: Set<String>) = editAndBump(context) {
+        putStringSet(KEY_FUZZY_ENABLED, ids)
+    }
+
+    fun setHaptics(context: Context, value: Boolean) = edit(context) {
+        putBoolean(KEY_HAPTICS, value)
+    }
+
+    fun setSound(context: Context, value: Boolean) = edit(context) {
+        putBoolean(KEY_SOUND, value)
+    }
+
+    private fun edit(context: Context, block: SharedPreferences.Editor.() -> Unit) {
+        val p = prefs(context)
+        p.edit().also(block).apply()
+    }
+
+    /** 触发重部署类的改动：额外自增 configVersion */
+    private fun editAndBump(context: Context, block: SharedPreferences.Editor.() -> Unit) {
+        val p = prefs(context)
+        p.edit().also(block).putInt(KEY_CONFIG_VERSION, p.getInt(KEY_CONFIG_VERSION, 0) + 1).apply()
+    }
+
+    /** 模糊音对定义（单一事实源在 shared/ime-config/settings-defaults.json，随包 assets） */
+    fun fuzzyPairs(context: Context): List<FuzzyPair> {
+        val json = context.assets.open("ime-config/settings-defaults.json")
+            .bufferedReader().use { it.readText() }
+        val arr = JSONObject(json).getJSONArray("fuzzyPairs")
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val rules = mutableListOf<String>()
+            val r = o.getJSONArray("rules")
+            for (j in 0 until r.length()) rules.add(r.getString(j))
+            FuzzyPair(o.getString("id"), o.getString("label"), rules)
+        }
+    }
+
+    fun enabledFuzzyRules(context: Context): List<String> {
+        val enabled = prefs(context).getStringSet(KEY_FUZZY_ENABLED, emptySet()) ?: emptySet()
+        return fuzzyPairs(context).filter { it.id in enabled }.flatMap { it.rules }
+    }
+}

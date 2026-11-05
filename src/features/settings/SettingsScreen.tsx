@@ -1,0 +1,163 @@
+import React, {useCallback, useEffect, useState} from 'react';
+import {
+  Button,
+  NativeModules,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import {FUZZY_PAIRS, type ThemeMode} from '../../shared/imeConfig';
+
+const {KeyboardSettings} = NativeModules as {
+  KeyboardSettings: {
+    getSettings(): Promise<{
+      themeMode: string;
+      fuzzyEnabled: string[];
+      haptics: boolean;
+      sound: boolean;
+      configVersion: number;
+    }>;
+    setThemeMode(mode: string): void;
+    setFuzzyEnabled(ids: string[]): void;
+    setHaptics(value: boolean): void;
+    setSound(value: boolean): void;
+    getDeployStatus(): Promise<{bundledVersion: string; dataReady: boolean}>;
+  };
+};
+
+const THEME_OPTIONS: {id: ThemeMode; label: string}[] = [
+  {id: 'system', label: '跟随系统'},
+  {id: 'light', label: '白天'},
+  {id: 'dark', label: '黑夜'},
+];
+
+export default function SettingsScreen({onBack}: {onBack: () => void}) {
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [fuzzy, setFuzzy] = useState<Set<string>>(new Set());
+  const [haptics, setHaptics] = useState(true);
+  const [sound, setSound] = useState(false);
+  const [deploy, setDeploy] = useState<{
+    bundledVersion: string;
+    dataReady: boolean;
+  } | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const s = await KeyboardSettings.getSettings();
+      setThemeMode((s.themeMode as ThemeMode) ?? 'system');
+      setFuzzy(new Set(s.fuzzyEnabled ?? []));
+      setHaptics(s.haptics ?? true);
+      setSound(s.sound ?? false);
+      setDeploy(await KeyboardSettings.getDeployStatus());
+    } catch {
+      // 模块未就绪时静默（iOS/macOS 构建前）
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const toggleFuzzy = (id: string, on: boolean) => {
+    const next = new Set(fuzzy);
+    if (on) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+    setFuzzy(next);
+    KeyboardSettings.setFuzzyEnabled?.(Array.from(next));
+  };
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+      <View style={styles.headerRow}>
+        {Platform.OS === 'android' && <Button title="← 返回" onPress={onBack} />}
+        <Text style={styles.title}>键盘设置</Text>
+      </View>
+
+      <Text style={styles.section}>外观</Text>
+      <View style={styles.card}>
+        <View style={styles.rowButtons}>
+          {THEME_OPTIONS.map(o => (
+            <Button
+              key={o.id}
+              title={(themeMode === o.id ? '● ' : '') + o.label}
+              onPress={() => {
+                setThemeMode(o.id);
+                KeyboardSettings.setThemeMode?.(o.id);
+              }}
+            />
+          ))}
+        </View>
+        <Text style={styles.hint}>
+          跟随系统时，键盘自动切换白天/黑夜配色（方案 §4.4）
+        </Text>
+      </View>
+
+      <Text style={styles.section}>模糊拼音</Text>
+      <View style={styles.card}>
+        {FUZZY_PAIRS.map(p => (
+          <View key={p.id} style={styles.rowBetween}>
+            <Text style={styles.itemText}>{p.label}</Text>
+            <Switch
+              value={fuzzy.has(p.id)}
+              onValueChange={on => toggleFuzzy(p.id, on)}
+            />
+          </View>
+        ))}
+        <Text style={styles.hint}>
+          修改后下次唤起键盘自动生效（重新部署约数秒，方案 §4.5）
+        </Text>
+      </View>
+
+      <Text style={styles.section}>按键反馈</Text>
+      <View style={styles.card}>
+        <View style={styles.rowBetween}>
+          <Text style={styles.itemText}>触感反馈</Text>
+          <Switch
+            value={haptics}
+            onValueChange={v => {
+              setHaptics(v);
+              KeyboardSettings.setHaptics?.(v);
+            }}
+          />
+        </View>
+        <View style={styles.rowBetween}>
+          <Text style={styles.itemText}>按键音</Text>
+          <Switch
+            value={sound}
+            onValueChange={v => {
+              setSound(v);
+              KeyboardSettings.setSound?.(v);
+            }}
+          />
+        </View>
+      </View>
+
+      <Text style={styles.section}>诊断</Text>
+      <View style={styles.card}>
+        <Text style={styles.hint}>
+          词库版本：{deploy?.bundledVersion ?? '未知'} · 数据就绪：
+          {deploy ? (deploy.dataReady ? '是' : '否') : '…'}
+        </Text>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: {flexGrow: 1, backgroundColor: '#F4F6F9'},
+  container: {padding: 20, paddingBottom: 48},
+  headerRow: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16},
+  title: {fontSize: 24, fontWeight: '700', color: '#111'},
+  section: {fontSize: 14, fontWeight: '700', color: '#778', marginTop: 18, marginBottom: 8},
+  card: {backgroundColor: '#FFF', borderRadius: 12, padding: 14, gap: 10, elevation: 1},
+  rowBetween: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  rowButtons: {flexDirection: 'row', justifyContent: 'space-between', gap: 8},
+  itemText: {fontSize: 16, color: '#222'},
+  hint: {fontSize: 12, color: '#889', lineHeight: 18},
+});
