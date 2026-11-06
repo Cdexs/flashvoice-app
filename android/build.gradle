@@ -19,3 +19,47 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// =====================================================================================
+// FlashVoice: LiveKit 依赖冲突修复
+//
+// @livekit/react-native-webrtc 150.1.1 自带 livekit/org/webrtc/Camera1Helper.java、
+// Camera2Helper.java（Java shim），而 io.livekit:livekit-android 2.30.0 的 AAR 里已有
+// 同名 Kotlin 类。debug 变体不合并外部 dex 所以能跑，release 的 D8 mergeDex 直接报
+// "Type livekit.org.webrtc.Camera1Helper is defined multiple times"。
+//
+// 处理：摄像头 helper 统一由 livekit-android 提供（本项目只用音频，不涉及采集）；
+// 构建时把该模块的 Java 源码复制到 build 目录，剔除两个 shim，并把两处静态调用
+// 改写为 Kotlin Companion 调用，再以该目录作为唯一 java 源码目录。
+// =====================================================================================
+def livekitWebrtcJavaDir = file("../node_modules/@livekit/react-native-webrtc/android/src/main/java")
+def livekitPatchedJavaDir = file("$buildDir/livekit-patches/webrtc-java")
+
+tasks.register("patchLivekitWebrtcSources", Sync) {
+    from(livekitWebrtcJavaDir) {
+        exclude "livekit/org/webrtc/Camera1Helper.java"
+        exclude "livekit/org/webrtc/Camera2Helper.java"
+        filter { line ->
+            line.replace("Camera1Helper.findClosestCaptureFormat(",
+                         "Camera1Helper.Companion.findClosestCaptureFormat(")
+                .replace("Camera2Helper.findClosestCaptureFormat(",
+                         "Camera2Helper.Companion.findClosestCaptureFormat(")
+        }
+    }
+    into livekitPatchedJavaDir
+}
+
+subprojects { proj ->
+    if (proj.name == "livekit_react-native-webrtc") {
+        proj.plugins.withId("com.android.library") {
+            proj.android.sourceSets.main.java.setSrcDirs([livekitPatchedJavaDir])
+            proj.dependencies {
+                // 运行时由 :app 的 implementation("io.livekit:livekit-android") 提供
+                compileOnly "io.livekit:livekit-android:2.30.0"
+            }
+        }
+        proj.tasks.matching { it.name == "preBuild" }.configureEach {
+            dependsOn rootProject.tasks.named("patchLivekitWebrtcSources")
+        }
+    }
+}

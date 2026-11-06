@@ -72,6 +72,15 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// 正式签名：仓库内不放密钥。把 android/keystore.properties
+// （storeFile/storePassword/keyAlias/keyPassword）放好即可自动启用；
+// 文件不存在时 release 退回 debug 签名，只能自测、不能上架。
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,15 +101,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (keystorePropsFile.exists()) {
+            release {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // 有 keystore.properties 用正式密钥，否则退回 debug（仅自测）
+            signingConfig keystorePropsFile.exists()
+                    ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -170,5 +187,20 @@ tasks.whenTaskAdded { task ->
     if (task.name.startsWith("merge") && task.name.endsWith("Assets")) {
         println "FlashVoice: hooking ${task.name}"
         task.dependsOn "syncRimeIceData", "syncImeConfig"
+    }
+    // lint 模型任务同样把 imeAssets 当成输入目录，不声明依赖会被 Gradle 判为
+    // implicit dependency（generateReleaseLintVitalReportModel）。
+    if (task.name.toLowerCase().contains("lint")) {
+        task.dependsOn "syncRimeIceData", "syncImeConfig"
+    }
+}
+
+// 自测用：release 默认禁止明文流量（RN Gradle 插件在 finalizeDsl 中写入 false），
+// 而局域网联调 LiveKit 走 ws://。需要时用 -PallowCleartext=true 构建，正式发布不要开。
+if ((findProperty("allowCleartext") ?: "false").toString().toBoolean()) {
+    androidComponents {
+        finalizeDsl { ext ->
+            ext.buildTypes.getByName("release").manifestPlaceholders.put("usesCleartextTraffic", "true")
+        }
     }
 }

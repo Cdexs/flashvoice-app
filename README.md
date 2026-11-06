@@ -44,12 +44,32 @@ bash scripts/bootstrap-toolchain-windows.sh
 # 1) 构建引擎 libflashvoice_rime.so（librime+lua，首次含 Boost 下载，约 15-30 分钟）
 bash scripts/build-rime-android.sh
 
-# 2) 构建 APK（rime-ice 词库由 gradle 任务自动从 vendor 同步进 assets）
+# 2a) 调试包（内嵌 JS 需连 Metro，不能单独安装运行）
 cd android && ./gradlew assembleDebug
-
-# 3) 安装真机（USB 调试）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+npx react-native start   # 另开终端，否则启动报 Unable to load script
+
+# 2b) 自测包（内嵌 Hermes bundle，可直接安装运行，无需 Metro）
+cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+adb install -r app/build/outputs/apk/release/app-release.apk
+
+# 需要连局域网 LiveKit（ws://）时追加 -PallowCleartext=true，release 默认禁止明文流量
 ```
+
+> release 目前仍使用 `android/app/debug.keystore` 签名，只能自测，不能上架。
+> 把 `android/keystore.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`）
+> 放好即自动切换为正式签名，该文件已被 `.gitignore` 忽略。
+
+### 构建注意事项
+
+- `@livekit/react-native-webrtc` 自带 `Camera1Helper` / `Camera2Helper` 的 Java shim，与
+  `io.livekit:livekit-android` 里的同名 Kotlin 类在 release 合并 dex 时冲突。`android/build.gradle`
+  的 `patchLivekitWebrtcSources` 会在构建期生成一份打过补丁的源码副本（剔除 shim、改调 Kotlin
+  Companion），**不要删除该任务**。
+- `package.json` 已把 LiveKit 两个 npm 包固定到具体版本；升级后必须重新核对上面的补丁，
+  并跑一次 `assembleRelease`。
+- `android/app/src/main/jniLibs` 被 git 忽略；新机器首次构建前必须先跑
+  `bash scripts/build-rime-android.sh`，否则运行时会 `UnsatisfiedLinkError`。
 
 使用：系统设置 → 键盘管理 → 启用 FlashVoice → 任意输入框切换到 FlashVoice。
 首次呼出键盘会部署词库（数十秒，进度显示在候选栏）。
