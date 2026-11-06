@@ -5,6 +5,7 @@
 #include <rime_api.h>
 #include <android/log.h>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -53,25 +54,71 @@ static std::string toStdString(JNIEnv* env, jstring s) {
   return out;
 }
 
-static bool cacheClasses(JNIEnv* env) {
-  static jmethodID ctxCtor = nullptr;
-  static jmethodID statusCtor = nullptr;
-  static jclass ctxClass = nullptr;
-  static jclass statusClass = nullptr;
-  if (ctxCtor && statusCtor) return true;
+// 每次按键都会走 nativeGetContext/nativeGetStatus，FindClass/GetMethodID 是昂贵的
+// 字符串查找。这里在首次使用时把类引用（GlobalRef，进程内有效）和方法 ID 缓存下来，
+// 后续调用只有 NewObject/NewObjectArray 的开销。
+namespace {
+
+struct JavaRefs {
+  jclass ctxClass = nullptr;
+  jmethodID ctxCtor = nullptr;
+  jclass statusClass = nullptr;
+  jmethodID statusCtor = nullptr;
+  jclass stringClass = nullptr;
+  bool ready = false;
+};
+
+JavaRefs g_refs;
+std::mutex g_refsMutex;
+
+bool ensureJavaRefs(JNIEnv* env) {
+  if (g_refs.ready) return true;
+  std::lock_guard<std::mutex> guard(g_refsMutex);
+  if (g_refs.ready) return true;
+
   jclass ctx = env->FindClass("com/flashvoice/ime/RimeContextData");
-  if (!ctx) return false;
-  ctxCtor = env->GetMethodID(ctx, "<init>",
+  if (!ctx) goto fail;
+  g_refs.ctxCtor = env->GetMethodID(ctx, "<init>",
       "(Ljava/lang/String;[Ljava/lang/String;IIZI)V");
-  ctxClass = (jclass)env->NewGlobalRef(ctx);
+  if (!g_refs.ctxCtor) {
+    env->DeleteLocalRef(ctx);
+    goto fail;
+  }
+  g_refs.ctxClass = static_cast<jclass>(env->NewGlobalRef(ctx));
   env->DeleteLocalRef(ctx);
-  jclass st = env->FindClass("com/flashvoice/ime/RimeStatusData");
-  if (!st) return false;
-  statusCtor = env->GetMethodID(st, "<init>", "(Ljava/lang/String;ZZZ)V");
-  statusClass = (jclass)env->NewGlobalRef(st);
-  env->DeleteLocalRef(st);
-  return ctxCtor && statusCtor;
+
+  {
+    jclass st = env->FindClass("com/flashvoice/ime/RimeStatusData");
+    if (!st) goto fail;
+    g_refs.statusCtor = env->GetMethodID(st, "<init>", "(Ljava/lang/String;ZZZ)V");
+    if (!g_refs.statusCtor) {
+      env->DeleteLocalRef(st);
+      goto fail;
+    }
+    g_refs.statusClass = static_cast<jclass>(env->NewGlobalRef(st));
+    env->DeleteLocalRef(st);
+  }
+
+  {
+    jclass str = env->FindClass("java/lang/String");
+    if (!str) goto fail;
+    g_refs.stringClass = static_cast<jclass>(env->NewGlobalRef(str));
+    env->DeleteLocalRef(str);
+  }
+
+  g_refs.ready = true;
+  return true;
+
+fail:
+  // FindClass 失败会挂起一个异常；清掉并让调用方走空状态，而不是把异常抛回 Java。
+  env->ExceptionClear();
+  LOGE("ensureJavaRefs failed");
+  return false;
 }
+
+}  // namespace
+
+static bool cacheClasses(JNIEnv* env) { return ensureJavaRefs(env); }
 
 extern "C" {
 
@@ -182,7 +229,10 @@ Java_com_flashvoice_ime_RimeNative_nativePeekCommit(JNIEnv* env, jobject,
   RIME_STRUCT(RimeCommit, commit);
   if (rime()->get_commit((RimeSessionId)session, &commit) != True)
     return nullptr;
-  if (!commit.text) return nullptr;
+  if (!commit.text) {
+    rime()->free_commit(&commit);
+    return nullptr;
+  }
   jstring result = toJString(env, commit.text);
   rime()->free_commit(&commit);
   return result;
@@ -191,29 +241,27 @@ Java_com_flashvoice_ime_RimeNative_nativePeekCommit(JNIEnv* env, jobject,
 JNIEXPORT jobject JNICALL
 Java_com_flashvoice_ime_RimeNative_nativeGetContext(JNIEnv* env, jobject,
                                                     jlong session) {
+  if (!ensureJavaRefs(env)) return nullptr;
   RIME_STRUCT(RimeContext, ctx);
   if (rime()->get_context((RimeSessionId)session, &ctx) != True)
     return nullptr;
   const char* preedit = ctx.composition.preedit ? ctx.composition.preedit : "";
   int num = ctx.menu.num_candidates;
-  jclass strClass = env->FindClass("java/lang/String");
   jobjectArray candidates =
-      env->NewObjectArray(num > 0 ? num : 0, strClass, nullptr);
+      env->NewObjectArray(num > 0 ? num : 0, g_refs.stringClass, nullptr);
   for (int i = 0; i < num; ++i) {
     jstring text = toJString(env, ctx.menu.candidates[i].text);
     env->SetObjectArrayElement(candidates, i, text);
     if (text) env->DeleteLocalRef(text);
   }
-  env->DeleteLocalRef(strClass);
+  jstring preeditStr = toJString(env, preedit);
   jobject result = env->NewObject(
-      env->FindClass("com/flashvoice/ime/RimeContextData"),
-      env->GetMethodID(env->FindClass("com/flashvoice/ime/RimeContextData"),
-                       "<init>",
-                       "(Ljava/lang/String;[Ljava/lang/String;IIZI)V"),
-      toJString(env, preedit), candidates,
+      g_refs.ctxClass, g_refs.ctxCtor,
+      preeditStr, candidates,
       (jint)ctx.menu.highlighted_candidate_index, (jint)ctx.menu.page_no,
       ctx.menu.is_last_page ? JNI_TRUE : JNI_FALSE,
       (jint)ctx.menu.page_size);
+  if (preeditStr) env->DeleteLocalRef(preeditStr);
   env->DeleteLocalRef(candidates);
   rime()->free_context(&ctx);
   return result;
@@ -222,17 +270,18 @@ Java_com_flashvoice_ime_RimeNative_nativeGetContext(JNIEnv* env, jobject,
 JNIEXPORT jobject JNICALL
 Java_com_flashvoice_ime_RimeNative_nativeGetStatus(JNIEnv* env, jobject,
                                                    jlong session) {
+  if (!ensureJavaRefs(env)) return nullptr;
   RIME_STRUCT(RimeStatus, status);
   if (rime()->get_status((RimeSessionId)session, &status) != True)
     return nullptr;
+  jstring schemaId = toJString(env, status.schema_id);
   jobject result = env->NewObject(
-      env->FindClass("com/flashvoice/ime/RimeStatusData"),
-      env->GetMethodID(env->FindClass("com/flashvoice/ime/RimeStatusData"),
-                       "<init>", "(Ljava/lang/String;ZZZ)V"),
-      toJString(env, status.schema_id),
+      g_refs.statusClass, g_refs.statusCtor,
+      schemaId,
       status.is_ascii_mode ? JNI_TRUE : JNI_FALSE,
       status.is_composing ? JNI_TRUE : JNI_FALSE,
       status.is_disabled ? JNI_TRUE : JNI_FALSE);
+  if (schemaId) env->DeleteLocalRef(schemaId);
   rime()->free_status(&status);
   return result;
 }
