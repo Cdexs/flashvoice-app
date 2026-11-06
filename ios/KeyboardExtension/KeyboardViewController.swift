@@ -225,7 +225,8 @@ final class KeyboardViewController: UIInputViewController {
         guard let c = label.first else { return }
         if c.isUppercase {
             textDocumentProxy.insertText(String(c))
-            keyboard.resetShift()
+            // 只有单次大写回落；锁定大写要保持
+            if keyboard.shiftState == .single { keyboard.resetShift() }
             return
         }
         _ = rime.processKey(Int(c.asciiValue ?? 0), mask: 0, session: session)

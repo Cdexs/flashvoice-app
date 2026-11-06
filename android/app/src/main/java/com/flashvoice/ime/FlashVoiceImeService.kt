@@ -403,7 +403,8 @@ class FlashVoiceImeService : InputMethodService() {
         // 大写（单次/锁定）：直出英文，不进 RIME（方案 §4.2）
         if (c.isUpperCase()) {
             currentInputConnection?.commitText(c.toString(), 1)
-            keyboard?.resetShift()
+            // 只有单次大写需要回落；LOCK 态必须保持（否则按一次就退出锁定）
+            if (keyboard?.shiftState == ShiftState.SINGLE) keyboard?.resetShift()
             return
         }
         val accepted = RimeEngine.processKey(Keysym.fromAscii(c))

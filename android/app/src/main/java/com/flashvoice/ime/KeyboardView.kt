@@ -78,13 +78,22 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
 
     /** 空格键文案：组合中显示首选候选 */
     fun setSpaceLabel(label: String) {
-        spaceKeyViews.forEach { it.label = label; it.invalidate() }
+        spaceKeyViews.forEach {
+            it.label = label
+            it.updateAccessibilityLabel()
+            it.invalidate()
+        }
     }
 
     /** 语音键激活态（聆听中高亮） */
     fun setMicActive(active: Boolean) {
         micActive = active
-        keys.forEach { if (it.action == KeyAction.MIC) it.invalidate() }
+        keys.forEach {
+            if (it.action == KeyAction.MIC) {
+                it.updateAccessibilityLabel()
+                it.invalidate()
+            }
+        }
     }
 
     fun toggleSecondary() {
@@ -122,9 +131,9 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
         for (k in keys) {
             if (k.action == KeyAction.LETTER) {
                 k.label = if (upper) k.baseLabel.uppercase() else k.baseLabel
-                k.invalidate()
             }
             if (k.action == KeyAction.SHIFT) k.shiftVisual = shiftState
+            k.updateAccessibilityLabel()
             k.invalidate()
         }
     }
@@ -191,6 +200,9 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
                     else KeyAction.CHAR
             }
             isSpecial = action != KeyAction.LETTER
+            isClickable = true
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+            updateAccessibilityLabel()
             val weight = spec.optDouble("w", 1.0)
             layoutParams = LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, weight.toFloat(),
@@ -198,6 +210,32 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
                 marginStart = dp(2)
                 marginEnd = dp(2)
             }
+        }
+
+        /** TalkBack 等无障碍服务读取的按键名称；随 Shift / 空格候选 / 聆听状态刷新 */
+        fun updateAccessibilityLabel() {
+            contentDescription = when (action) {
+                KeyAction.SHIFT -> when (shiftState) {
+                    ShiftState.OFF -> "大写字母"
+                    ShiftState.SINGLE -> "单次大写，已开启"
+                    ShiftState.LOCK -> "大写锁定，已开启"
+                }
+                KeyAction.BACKSPACE -> "删除"
+                KeyAction.SPACE ->
+                    if (label == baseLabel) "空格" else "空格，首选候选 $label"
+                KeyAction.ENTER -> "回车"
+                KeyAction.MIC -> if (micActive) "语音输入，聆听中" else "语音输入"
+                KeyAction.SYM_TOGGLE -> "符号"
+                KeyAction.BACK_TO_MAIN -> "返回字母键盘"
+                KeyAction.LETTER, KeyAction.CHAR -> label
+            }
+        }
+
+        override fun performClick(): Boolean {
+            super.performClick()
+            // 触摸与无障碍点击共用同一入口，避免 TalkBack 点击无响应
+            fireKey(this)
+            return true
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -270,7 +308,7 @@ class KeyboardView(context: Context, private val rowHeightDp: Int = SettingsStor
                     return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (event.actionMasked == MotionEvent.ACTION_UP) fireKey(this@KeyView)
+                    if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
                     isPressed = false
                     invalidate()
                     repeating = false

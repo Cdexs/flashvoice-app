@@ -27,14 +27,25 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
     private var highlighted = 0
 
     init {
-        orientation = VERTICAL
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(46))
         scroll.isHorizontalScrollBarEnabled = false
-        scroll.addView(row)
+        scroll.addView(
+            row,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
         preeditView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         preeditView.gravity = Gravity.CENTER_VERTICAL
         preeditView.setPadding(dp(12), 0, dp(8), 0)
         preeditView.visibility = View.GONE
+        prevBtn.text = "‹"
+        nextBtn.text = "›"
+        prevBtn.contentDescription = "上一页"
+        nextBtn.contentDescription = "下一页"
         prevBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         nextBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         prevBtn.gravity = Gravity.CENTER
@@ -43,6 +54,11 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
         nextBtn.setOnClickListener { onPage?.invoke(false) }
         prevBtn.visibility = View.GONE
         nextBtn.visibility = View.GONE
+        // 顺序：拼音回显 | 上一页 | 候选滚动区 | 下一页
+        addView(preeditView, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        addView(prevBtn, LayoutParams(dp(32), LayoutParams.MATCH_PARENT))
+        addView(scroll, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+        addView(nextBtn, LayoutParams(dp(32), LayoutParams.MATCH_PARENT))
     }
 
     fun applyTheme(p: ImeTheme.Palette) {
@@ -94,6 +110,8 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
     }
 
     private fun rebuild() {
+        // applyTheme 之前（如构造后立刻 clear/showHint）还没有调色板，直接跳过绘制
+        if (!::palette.isInitialized) return
         row.removeAllViews()
         row.orientation = HORIZONTAL
         row.setPadding(0, 0, 0, 0)
@@ -113,7 +131,13 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
             if (highlighted >= 0) {
                 tv.setOnClickListener { onCandidateClick?.invoke(i) }
             }
-            row.addView(tv)
+            row.addView(
+                tv,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                ),
+            )
             if (i < candidates.size - 1) {
                 val divider = View(context)
                 divider.setBackgroundColor(palette.divider)
@@ -123,8 +147,6 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
                 row.addView(divider)
             }
         }
-        row.addView(prevBtn)
-        row.addView(nextBtn)
     }
 
     private fun dp(v: Int) =

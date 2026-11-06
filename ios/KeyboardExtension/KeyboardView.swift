@@ -143,6 +143,12 @@ final class KeyboardView: UIView {
     private func makeButton(_ spec: KeySpec) -> UIButton {
         let b = UIButton(type: .system)
         let action = actionFor(spec)
+        // 特殊键在布局 JSON 里没有 label，需要给固定符号，否则整行只有字母键有文字
+        switch action {
+        case .shift: b.setTitle("⇧", for: .normal)
+        case .backspace: b.setTitle("⌫", for: .normal)
+        default: b.setTitle(spec.label, for: .normal)
+        }
         b.titleLabel?.font = .systemFont(
             ofSize: action == .letter ? 22 : 15,
             weight: action == .letter ? .regular : .semibold)
