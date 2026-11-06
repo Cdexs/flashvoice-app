@@ -98,7 +98,8 @@ class VoiceInputController(private val appContext: Context) {
         val obj = try {
             JSONObject(raw)
         } catch (e: Exception) {
-            Log.w(TAG, "bad gateway message: $raw")
+            // 不打印原文：网关消息可能包含识别文本（隐私）
+            Log.w(TAG, "bad gateway message (${raw.length} chars, invalid json)")
             return
         }
         when (obj.optString("type")) {

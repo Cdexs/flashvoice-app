@@ -92,7 +92,8 @@ object SettingsStore {
     }
 
     // ---- 语音输入（第二阶段）----
-    // Token 属运行时凭据：仅存设备本地 prefs，不进 snapshot（防外泄），不入仓库
+    // Token 属运行时凭据：AES/GCM 加密后仅存设备本地 prefs（密钥在 Android Keystore），
+    // 不进 snapshot（防外泄），不入仓库。
     const val KEY_VOICE_GATEWAY_URL = "voiceGatewayUrl"
     const val KEY_VOICE_TOKEN = "voiceToken"
 
@@ -101,20 +102,17 @@ object SettingsStore {
     }
 
     fun setVoiceToken(context: Context, token: String) = edit(context) {
-        putString(KEY_VOICE_TOKEN, token.trim())
+        putString(KEY_VOICE_TOKEN, SecretStore.encrypt(token.trim()))
     }
 
-    fun voiceConfigured(context: Context): Boolean {
-        val p = prefs(context)
-        return !p.getString(KEY_VOICE_GATEWAY_URL, "").isNullOrBlank() &&
-            !p.getString(KEY_VOICE_TOKEN, "").isNullOrBlank()
-    }
+    fun voiceConfigured(context: Context): Boolean =
+        !voiceGateway(context).isBlank() && voiceToken(context).isNotBlank()
 
     fun voiceGateway(context: Context): String =
         prefs(context).getString(KEY_VOICE_GATEWAY_URL, "") ?: ""
 
     fun voiceToken(context: Context): String =
-        prefs(context).getString(KEY_VOICE_TOKEN, "") ?: ""
+        SecretStore.decrypt(prefs(context).getString(KEY_VOICE_TOKEN, "") ?: "")
 
     fun setHaptics(context: Context, value: Boolean) = edit(context) {
         putBoolean(KEY_HAPTICS, value)
