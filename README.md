@@ -5,6 +5,7 @@ React Native 主应用（引导/设置），键盘面板两端原生实现（And
 
 > 方案与决策记录：`docs/phase1-plan.md`（第一阶段）
 > 第二阶段规划：键盘内语音输入（LiveKit → 后端 ASR 网关）
+> 待办与已完成进度：`docs/todo.md` / `docs/progress.md`（按版本归档）
 
 ## 仓库结构
 
