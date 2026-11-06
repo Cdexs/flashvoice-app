@@ -3,9 +3,9 @@
  * FlashVoice: 生成 librime-predict 的建库输入（v1 = 接龙联想 + 句首高频词）
  *
  * 数据来源（Apache-2.0）：
- *   词频表（默认 vendor/rime-essay/essay.txt，可传参指定）—— 词\t频
- *   essay.txt 为繁体词表，请先用 opencc t2s 转简体：
- *     opencc -c t2s.json -i essay.txt -o essay.t2s.txt
+ *   词频表（默认 native-core/data/essay.t2s.txt，可传参指定）—— 词\t频
+ *   源表 vendor/rime-essay/essay.txt 为繁体，请先用 opencc 转简体：
+ *     opencc -c t2s.json -i vendor/rime-essay/essay.txt -o native-core/data/essay.t2s.txt
  *
  * 输出（stdout，喂给 build_predict）：key\tvalue\tweight
  *   - 接龙：key=已提交词 A（频≥KEY_MIN_FREQ），value=以 A 尾字开头的高频词 B（B 频降序 top N）
@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const CORPUS = process.argv[2] || path.join(ROOT, 'vendor', 'rime-essay', 'essay.t2s.txt');
+const CORPUS = process.argv[2] || path.join(ROOT, 'native-core', 'data', 'essay.t2s.txt');
 const CHAIN_TOP = 8;        // 每个接龙 key 的候选数
 const START_TOP = 30;       // 句首候选数
 const MIN_FREQ = 1;         // 词表收录门槛

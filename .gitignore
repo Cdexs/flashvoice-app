@@ -82,6 +82,8 @@ android/app/src/main/jniLibs/
 # librime plugins/ 下的链接/拷贝产物（构建时生成）
 vendor/librime/plugins/librime-lua/
 native-core/data/predict-triplets.tsv
+# 繁转简后的联想语料（由 essay.txt 生成，体积大，不入库）
+native-core/data/essay.t2s.txt
 
 # FlashVoice: 本地构建日志
 build-*.log
