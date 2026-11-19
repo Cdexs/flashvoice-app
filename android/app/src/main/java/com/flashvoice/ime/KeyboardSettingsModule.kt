@@ -1,6 +1,8 @@
 package com.flashvoice.ime
 
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -61,6 +63,9 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
     fun setKeyboardWidth(pct: Int) = SettingsStore.setKeyboardWidth(reactContext, pct)
 
     @ReactMethod
+    fun setLetterCase(mode: String) = SettingsStore.setLetterCase(reactContext, mode)
+
+    @ReactMethod
     fun setVoiceGateway(url: String) = SettingsStore.setVoiceGateway(reactContext, url)
 
     @ReactMethod
@@ -84,7 +89,18 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
     }
 
     @ReactMethod
-    fun setHaptics(value: Boolean) = SettingsStore.setHaptics(reactContext, value)
+    fun setHaptics(value: Boolean) {
+        SettingsStore.setHaptics(reactContext, value)
+        if (value) {
+            HapticFeedbackHelper.triggerFromSettings(reactContext)
+        }
+    }
+
+    @ReactMethod
+    fun setHapticStrength(strength: String) {
+        SettingsStore.setHapticStrength(reactContext, strength)
+        HapticFeedbackHelper.trigger(reactContext, null, strength)
+    }
 
     @ReactMethod
     fun setSound(value: Boolean) = SettingsStore.setSound(reactContext, value)
@@ -113,5 +129,23 @@ class KeyboardSettingsModule(private val reactContext: ReactApplicationContext) 
         map.putString("bundledVersion", RimeDeployer.bundledDataVersion(reactContext))
         map.putBoolean("dataReady", RimeDeployer.isDataReady(reactContext))
         promise.resolve(map)
+    }
+
+    /** 当前 Android 应用版本号（读取 PackageInfo.versionName，兜底 "0.1"） */
+    @ReactMethod
+    fun getAppVersion(promise: Promise) {
+        val version = try {
+            val pm = reactContext.packageManager
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(reactContext.packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(reactContext.packageName, 0)
+            }
+            info.versionName?.takeIf { it.isNotBlank() } ?: "0.1"
+        } catch (_: Throwable) {
+            "0.1"
+        }
+        promise.resolve(version)
     }
 }

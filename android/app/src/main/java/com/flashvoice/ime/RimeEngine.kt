@@ -13,6 +13,9 @@ data class ImeState(
     val composing: Boolean,
 )
 
+/** 展开面板里的候选项：index 为 librime 全局序号（跨页） */
+data class CandidateEntry(val index: Int, val text: String)
+
 /**
  * RIME 引擎单例。同步调用模型（D2）：
  * 按键 -> processKey -> 取 context/commit -> 渲染，全程 < 30ms。
@@ -102,6 +105,58 @@ object RimeEngine {
 
     fun selectCandidate(index: Int): Boolean =
         withSession(false) { RimeNative.nativeSelectCandidate(it, index) }
+
+    /** 按全局序号选词（展开面板跨页候选用） */
+    fun selectCandidateGlobal(index: Int): Boolean =
+        withSession(false) { RimeNative.nativeSelectCandidateGlobal(it, index) }
+
+    /**
+     * 收集当前组合的跨页候选，收集完恢复到原页，不改变用户看到的分页状态。
+     * 供展开候选面板使用；上限 [limit] 防止异常状态下列表无限增长。
+     */
+    fun allCandidates(limit: Int = 200): List<CandidateEntry> =
+        collectCandidates(limit)
+
+    /**
+     * 支持可中断的跨页候选收集（用于后台异步预取，避免与主线程下一次按键争锁）。
+     * 一旦 [shouldAbort] 返回 true，立刻中止翻页并恢复原页码后退出。
+     */
+    fun collectCandidates(
+        limit: Int = 200,
+        shouldAbort: () -> Boolean = { false },
+    ): List<CandidateEntry> {
+        if (!ready || shouldAbort()) return emptyList()
+        synchronized(lock) {
+            if (!ready || shouldAbort()) return emptyList()
+            if (session == 0L) session = RimeNative.nativeCreateSession()
+            var ctx = RimeNative.nativeGetContext(session) ?: return emptyList()
+            if (ctx.candidates.isEmpty()) return emptyList()
+            val out = ArrayList<CandidateEntry>(limit.coerceAtMost(64))
+            var advances = 0
+            var aborted = false
+            while (true) {
+                for (c in ctx.candidates) {
+                    if (out.size >= limit) break
+                    out.add(CandidateEntry(out.size, c))
+                }
+                if (out.size >= limit || ctx.isLastPage) break
+                if (shouldAbort()) {
+                    aborted = true
+                    break
+                }
+                if (!RimeNative.nativeChangePage(session, false)) break
+                advances++
+                if (shouldAbort()) {
+                    aborted = true
+                    break
+                }
+                ctx = RimeNative.nativeGetContext(session) ?: break
+            }
+            // 恢复原页，保证中断或展开均不改变用户可见的当前页码
+            repeat(advances) { RimeNative.nativeChangePage(session, true) }
+            return if (aborted) emptyList() else out
+        }
+    }
 
     fun pageBackward(): Boolean =
         withSession(false) { RimeNative.nativeChangePage(it, true) }

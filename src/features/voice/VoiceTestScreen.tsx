@@ -1,6 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
-  Button,
   NativeModules,
   PermissionsAndroid,
   Platform,
@@ -12,6 +11,12 @@ import {
 } from 'react-native';
 import {AudioSession} from '@livekit/react-native';
 import {Room, RoomEvent, type RemoteParticipant} from 'livekit-client';
+import {
+  BRAND,
+  BrandButton,
+  SubPageHeader,
+  sharedStyles,
+} from '../../shared/BrandUi';
 
 const {KeyboardSettings} = NativeModules as {
   KeyboardSettings: {
@@ -117,18 +122,16 @@ export default function VoiceTestScreen({onBack}: {onBack: () => void}) {
   }, [connected, disconnect, log, token, url]);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <View style={styles.headerRow}>
-        <Button title="← 返回" onPress={onBack} />
-        <Text style={styles.title}>语音输入测试</Text>
-      </View>
+    <ScrollView style={sharedStyles.scroll} contentContainerStyle={sharedStyles.container}>
+      <SubPageHeader title="语音输入测试" onBack={onBack} />
 
-      <View style={styles.card}>
+      <View style={[sharedStyles.card, styles.cardGap]}>
         <TextInput
           style={styles.input}
           value={url}
           onChangeText={setUrl}
           placeholder="wss://your-livekit-server"
+          placeholderTextColor={BRAND.inkMuted}
           autoCapitalize="none"
         />
         <TextInput
@@ -136,17 +139,19 @@ export default function VoiceTestScreen({onBack}: {onBack: () => void}) {
           value={token}
           onChangeText={setToken}
           placeholder="LiveKit Access Token（JWT）"
+          placeholderTextColor={BRAND.inkMuted}
           autoCapitalize="none"
           secureTextEntry
           multiline
         />
-        <Button
+        <BrandButton
           title={connected ? '停止' : '连接并开始'}
+          variant={connected ? 'secondary' : 'primary'}
           onPress={connect}
         />
       </View>
 
-      <View style={styles.card}>
+      <View style={[sharedStyles.card, styles.logCard]}>
         {logs.length === 0 && <Text style={styles.hint}>暂无消息（连接后网关消息显示在这里）</Text>}
         {logs.map((l, i) => (
           <Text
@@ -166,23 +171,21 @@ export default function VoiceTestScreen({onBack}: {onBack: () => void}) {
 }
 
 const styles = StyleSheet.create({
-  scroll: {flexGrow: 1, backgroundColor: '#F4F6F9'},
-  container: {padding: 20, paddingBottom: 48},
-  headerRow: {flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16},
-  title: {fontSize: 22, fontWeight: '700', color: '#111'},
-  card: {backgroundColor: '#FFF', borderRadius: 12, padding: 14, gap: 10, marginBottom: 14, elevation: 1},
+  cardGap: {gap: 10, marginBottom: 14},
+  logCard: {gap: 6},
   input: {
+    backgroundColor: BRAND.cardMuted,
     borderWidth: 1,
-    borderColor: '#D8DCE3',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderColor: BRAND.cardBorder,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
     fontSize: 14,
-    color: '#222',
+    color: BRAND.ink,
   },
-  hint: {fontSize: 12, color: '#889', lineHeight: 18},
-  logLine: {fontSize: 13, color: '#445', lineHeight: 19},
-  logPartial: {color: '#1A73E8'},
-  logFinal: {color: '#0B7A3B', fontWeight: '600'},
+  hint: {fontSize: 12.5, color: BRAND.inkMuted, lineHeight: 18},
+  logLine: {fontSize: 13, color: BRAND.inkSecondary, lineHeight: 19},
+  logPartial: {color: BRAND.orangeDeep},
+  logFinal: {color: BRAND.success, fontWeight: '600'},
   logError: {color: '#C0392B'},
 });

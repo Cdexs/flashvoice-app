@@ -17,24 +17,96 @@ object SettingsStore {
     const val KEY_FUZZY_ENABLED = "fuzzyEnabled"    // Set<String> pair id
     const val KEY_PREDICT = "predictEnabled"        // 智能联想开关
     const val KEY_TRADITIONAL = "traditionalEnabled" // 简繁切换（RIME traditionalization 运行时选项）
-    const val KEY_KEYBOARD_HEIGHT = "keyboardHeightDp" // 键区行高 36-64dp
-    const val KEY_KEYBOARD_WIDTH = "keyboardWidthPct"  // 面板宽度占屏 80-100%
+    const val KEY_KEYBOARD_HEIGHT = "keyboardRowHeightDp" // 键区行高 34-64dp
+    const val KEY_KEYBOARD_WIDTH = "keyboardWidthPct"  // 面板宽度占屏 60-100%
+    const val KEY_KEYBOARD_BOTTOM_PAD = "keyboardBottomPadDp" // 底部留白 0-80dp
+    const val KEY_KEYBOARD_LEFT_INSET = "keyboardLeftInsetDp" // 左侧留白 0-120dp
+    const val KEY_KEYBOARD_RIGHT_INSET = "keyboardRightInsetDp" // 右侧留白 0-120dp
+    const val KEY_LETTER_CASE = "letterCase"        // upper | lower（snapshot 输出键名）
+    private const val PREF_CHINESE_LETTER_CASE = "chineseLetterCase" // 中文键盘字母显示偏好（默认大写）
     const val KEY_HAPTICS = "haptics"
+    const val KEY_HAPTIC_STRENGTH = "hapticStrength" // weak | medium | strong
     const val KEY_SOUND = "sound"
     const val KEY_CONFIG_VERSION = "configVersion"
     const val KEY_DATA_VERSION = "dataVersion"      // 已部署的 rime-ice 版本
 
-    const val DEFAULT_ROW_HEIGHT_DP = 46
+    const val DEFAULT_ROW_HEIGHT_DP = 43
     const val DEFAULT_WIDTH_PCT = 100
+    const val DEFAULT_BOTTOM_PAD_DP = 16
+    const val DEFAULT_LEFT_INSET_DP = 0
+    const val DEFAULT_RIGHT_INSET_DP = 0
+
+    const val LETTER_CASE_AUTO = "auto"
+    const val LETTER_CASE_UPPER = "upper"
+    const val LETTER_CASE_LOWER = "lower"
+
+    const val HAPTIC_WEAK = "weak"
+    const val HAPTIC_NORMAL = "normal"
+    const val HAPTIC_HIGH = "high"
+    const val HAPTIC_STRONG = "strong"
+    const val HAPTIC_MEDIUM = "medium" // 兼容旧版偏好读取
 
     fun keyboardRowHeight(context: Context): Int {
         val h = prefs(context).getInt(KEY_KEYBOARD_HEIGHT, DEFAULT_ROW_HEIGHT_DP)
-        return h.coerceIn(36, 64)
+        return h.coerceIn(32, 64)
     }
 
     fun keyboardWidthPct(context: Context): Int {
         val w = prefs(context).getInt(KEY_KEYBOARD_WIDTH, DEFAULT_WIDTH_PCT)
-        return w.coerceIn(80, 100)
+        return w.coerceIn(60, 100)
+    }
+
+    fun keyboardBottomPad(context: Context): Int =
+        prefs(context).getInt(KEY_KEYBOARD_BOTTOM_PAD, DEFAULT_BOTTOM_PAD_DP).coerceIn(0, 140)
+
+    fun setKeyboardBottomPad(context: Context, dp: Int) = edit(context) {
+        putInt(KEY_KEYBOARD_BOTTOM_PAD, dp.coerceIn(0, 140))
+    }
+
+    fun keyboardLeftInset(context: Context): Int =
+        prefs(context).getInt(KEY_KEYBOARD_LEFT_INSET, DEFAULT_LEFT_INSET_DP).coerceIn(0, 120)
+
+    fun setKeyboardLeftInset(context: Context, dp: Int) = edit(context) {
+        putInt(KEY_KEYBOARD_LEFT_INSET, dp.coerceIn(0, 120))
+    }
+
+    fun keyboardRightInset(context: Context): Int =
+        prefs(context).getInt(KEY_KEYBOARD_RIGHT_INSET, DEFAULT_RIGHT_INSET_DP).coerceIn(0, 120)
+
+    fun setKeyboardRightInset(context: Context, dp: Int) = edit(context) {
+        putInt(KEY_KEYBOARD_RIGHT_INSET, dp.coerceIn(0, 120))
+    }
+
+    /** 中文键盘键帽大小写显示：默认大写（upper），用户可在设置中切换为小写（lower）；英文输入跟随 Shift 键状态 */
+    fun letterCase(context: Context): String {
+        val v = prefs(context).getString(PREF_CHINESE_LETTER_CASE, LETTER_CASE_UPPER) ?: LETTER_CASE_UPPER
+        return if (v == LETTER_CASE_LOWER) LETTER_CASE_LOWER else LETTER_CASE_UPPER
+    }
+
+    fun setLetterCase(context: Context, mode: String) = edit(context) {
+        putString(
+            PREF_CHINESE_LETTER_CASE,
+            if (mode == LETTER_CASE_LOWER) LETTER_CASE_LOWER else LETTER_CASE_UPPER,
+        )
+    }
+
+    fun hapticStrength(context: Context): String {
+        return when (prefs(context).getString(KEY_HAPTIC_STRENGTH, HAPTIC_STRONG)) {
+            HAPTIC_WEAK -> HAPTIC_WEAK
+            HAPTIC_NORMAL, HAPTIC_MEDIUM -> HAPTIC_NORMAL
+            HAPTIC_HIGH -> HAPTIC_HIGH
+            else -> HAPTIC_STRONG
+        }
+    }
+
+    fun setHapticStrength(context: Context, strength: String) = edit(context) {
+        val s = when (strength) {
+            HAPTIC_WEAK -> HAPTIC_WEAK
+            HAPTIC_NORMAL, HAPTIC_MEDIUM -> HAPTIC_NORMAL
+            HAPTIC_HIGH -> HAPTIC_HIGH
+            else -> HAPTIC_STRONG
+        }
+        putString(KEY_HAPTIC_STRENGTH, s)
     }
 
     data class FuzzyPair(val id: String, val label: String, val rules: List<String>)
@@ -51,7 +123,9 @@ object SettingsStore {
             KEY_PREDICT to p.getBoolean(KEY_PREDICT, true),
             KEY_KEYBOARD_HEIGHT to p.getInt(KEY_KEYBOARD_HEIGHT, DEFAULT_ROW_HEIGHT_DP),
             KEY_KEYBOARD_WIDTH to p.getInt(KEY_KEYBOARD_WIDTH, DEFAULT_WIDTH_PCT),
+            KEY_LETTER_CASE to letterCase(context),
             KEY_HAPTICS to p.getBoolean(KEY_HAPTICS, true),
+            KEY_HAPTIC_STRENGTH to hapticStrength(context),
             KEY_SOUND to p.getBoolean(KEY_SOUND, false),
             KEY_CONFIG_VERSION to p.getInt(KEY_CONFIG_VERSION, 0),
             KEY_DATA_VERSION to (p.getString(KEY_DATA_VERSION, "") ?: ""),
@@ -84,11 +158,11 @@ object SettingsStore {
 
     /** 键盘尺寸为纯 UI 变更：不 bump configVersion（不触发 RIME 重部署） */
     fun setKeyboardHeight(context: Context, dp: Int) = edit(context) {
-        putInt(KEY_KEYBOARD_HEIGHT, dp.coerceIn(36, 64))
+        putInt(KEY_KEYBOARD_HEIGHT, dp.coerceIn(32, 64))
     }
 
     fun setKeyboardWidth(context: Context, pct: Int) = edit(context) {
-        putInt(KEY_KEYBOARD_WIDTH, pct.coerceIn(80, 100))
+        putInt(KEY_KEYBOARD_WIDTH, pct.coerceIn(60, 100))
     }
 
     // ---- 语音输入（第二阶段）----

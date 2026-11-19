@@ -212,6 +212,15 @@ Java_com_flashvoice_ime_RimeNative_nativeSelectCandidate(
              : JNI_FALSE;
 }
 
+// 全局序号选词：展开面板会跨页展示全部候选
+JNIEXPORT jboolean JNICALL
+Java_com_flashvoice_ime_RimeNative_nativeSelectCandidateGlobal(
+    JNIEnv*, jobject, jlong session, jint index) {
+  return rime()->select_candidate((RimeSessionId)session, (size_t)index) == True
+             ? JNI_TRUE
+             : JNI_FALSE;
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_flashvoice_ime_RimeNative_nativeChangePage(
     JNIEnv*, jobject, jlong session, jboolean backward) {

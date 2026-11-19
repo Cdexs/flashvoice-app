@@ -29,6 +29,7 @@ object RimeNative {
     external fun nativeProcessKey(session: Long, keysym: Int, mask: Int): Boolean
     external fun nativeClearComposition(session: Long)
     external fun nativeSelectCandidate(session: Long, index: Int): Boolean
+    external fun nativeSelectCandidateGlobal(session: Long, index: Int): Boolean
     external fun nativeChangePage(session: Long, backward: Boolean): Boolean
 
     // ---- 状态 ----

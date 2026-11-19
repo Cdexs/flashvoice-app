@@ -1,149 +1,78 @@
-# FlashVoice 已完成清单（按版本）
+# FlashVoice 版本交付进度归档 (PROGRESS)
 
-> **维护规则**
-> - 本文件记录**已完成**的任务，按版本归档；待办项统一放在 `docs/todo.md`。
-> - 完成待办时：从 `todo.md` 删除该项，在本文对应版本小节下新增一条，注明日期与 commit。
-> - 版本号为逻辑里程碑；仓库发布时打 `vX.Y.Z` tag。v0.1.0–v0.4.0 为按提交历史回溯整理，
->   尚未打 tag。
-> - 同一项若跨多个版本迭代，只在"最终交付该能力"的版本下记录，后续修复记在修复所在版本。
-
-最后更新：2026-11-06
-
-## 版本总览
-
-| 版本 | 日期 | 主题 | 状态 |
-|---|---|---|---|
-| v0.1.0 | 2026-11-06 | 工程底座 + 第一阶段（Android IME / RIME / iOS 代码 / RN 壳） | 已完成 |
-| v0.2.0 | 2026-11-06 | P1 输入体验：智能联想、键盘尺寸、顶部工具栏 | 已完成 |
-| v0.3.0 | 2026-11-06 | P2 语音输入：Android LiveKit + mock 网关 | 已完成（iOS 语音方案定案） |
-| v0.4.0 | 2026-11-06 | Android 发布可用性 + 安全加固 + 评审修复 | 已完成 |
-| v0.5.0 | — | Android 键盘交互优化（底部留白 / 拖拽尺寸 / 候选展开等） | 进行中（见 todo.md） |
-| v0.6.0 | — | iOS 端补齐（Xcode target / 部署 / 设置桥） | 未开始 |
-| v1.0.0 | — | 发布准备（R8 / 测试 / 签名 / 许可证 / CI） | 未开始 |
+> **文档管理与 ID 溯源机制**：
+> 1. **表格结构**：左侧一列为版本号（每个版本号仅在该版本首行填写一次，后续行留空），其后依次为任务唯一 ID、分类、完成任务项、简要说明与交付成果、完成日期。
+> 2. **唯一任务 ID 规范**：
+>    - **新功能**：以 `F` 打头（Feature）
+>    - **BUG修复**：以 `B` 打头（Bug）
+>    - **优化**：以 `O` 打头（Optimization）
+>    - 编号格式：`前缀字母 + 提交年月日(8位) + 3位递增流水号`，例如 `F20261106001`。
+> 3. **流转规则**：
+>    - 代码开发完成后不可立即移入本文档；须在 `docs/todo.md` 标记为 `测试中`，**仅当用户完成端侧测试并确认功能无问题（转为 `已实现`）后**，才从 todo 中移除并**保留原有任务 ID** 追加至本文档对应版本的表格中。
+>    - 本文档作为项目演进的历史账本，持续积累，便于后续快速统计完成的任务总量、分类分布及追踪特定需求的提交时间。
+> 4. **版本规范**：当前项目基准版本为 **`v0.1`**；版本严格受用户指令驱动，未经用户明确指令严禁私自升级版本号。
 
 ---
 
-## v0.1.0 — 工程底座与第一阶段（2026-11-06）
+## 版本交付任务汇总表
 
-### 仓库与依赖
-
-- 初始化 Monorepo 与目录结构（RN 主应用 / `android/` / `ios/` / `native-core/` / `shared/` / `scripts/` / `docs/`）。
-- 引入并锁定子模块：`vendor/librime@1.17.0`（含 Boost / leveldb / opencc / marisa / snappy / yaml-cpp）、
-  `vendor/librime-lua`（含 thirdparty）、`vendor/snappy`、`vendor/rime-ice`。
-- 建立共享配置单一事实源：`shared/ime-config/theme.json`、`keyboard-layout.json`、`settings-defaults.json`。
-
-### Android
-
-- `InputMethodService` 接入：`FlashVoiceImeService` + 自绘 `KeyboardView`（QWERTY、Shift 三态）+
-  `CandidateBarView` + `ToolbarView` 骨架。
-- `RimeEngine` / `RimeNative` / JNI 封装（`native-core/android/jni/rime_jni.cc`），
-  CMake 超构建 + `scripts/build-rime-android.sh`（arm64-v8a / armeabi-v7a / x86_64）。
-- `RimeDeployer`：assets 内 `rime-ice` 数据首次复制到私有目录、版本幂等同步、模糊音 patch 写入、
-  维护线程部署；`configVersion` 变更触发重部署。
-- 输入行为：小写进 RIME 组词、大写直出英文、空格上屏首选、回车/回退语义、标点走 punctuator。
-- 模糊拼音设置链路（设置页勾选 → patch → 重部署）。
-
-### iOS
-
-- `KeyboardExtension` Swift 源码：`KeyboardViewController` / `KeyboardView` / 主题与候选栏骨架。
-- `RimeBridge.mm/.h`（Obj-C++ 封装 rime_api，与 Android 同语义）。
-- `scripts/build-rime-ios.sh` 与 `docs/macos-build.md`（构建步骤、App Group、内存注意事项）。
-- 说明：Xcode 工程接入 target 留待 v0.6.0。
-
-### RN 主应用与工程保障
-
-- Onboarding（启用键盘 / 切换默认输入法）与 Settings（主题、模糊音、键盘尺寸、语音）页面。
-- `KeyboardSettingsModule`（Android）读写共享 SharedPreferences；`getLaunchTarget` 支持工具栏跳设置页。
-- 敏感信息提交护栏：`scripts/check-secrets.sh` + `scripts/githooks/pre-commit`，
-  两台机器通过 `core.hooksPath` 启用。
-- 桥协议文档 `native-core/protocol/rime-bridge-protocol.md`。
-
----
-
-## v0.2.0 — P1 输入体验（2026-11-06）
-
-- **智能联想**：接入 `librime-predict`，生成 `predict.db` 随包；上屏后给出接续候选，
-  空格选首选、回退取消联想；设置页可开关（`predictEnabled`，变更触发重部署）。
-- **键盘尺寸可调**：`keyboardHeightDp`（36–64）与 `keyboardWidthPct`（80–100）入 SharedPreferences，
-  RN 设置页步进调整，键盘按占屏比居中显示；纯 UI 变更不触发 RIME 重部署。
-- **顶部工具栏**：日夜切换（写显式 light/dark）、打开设置页、简繁切换（RIME
-  `traditionalization` 运行时选项）、键盘大小入口。
-- 键盘重建指纹（`uiSignature`）：主题/尺寸/触感/按键音变化时 `onStartInputView` 自动重建视图。
-
----
-
-## v0.3.0 — P2 语音输入（2026-11-06）
-
-- **Android 键盘内语音**：接入 `io.livekit:livekit-android` 与 `@livekit/react-native-webrtc`；
-  `VoiceInputController` 管理连接、麦克风发布、DataChannel 消息（`asr.partial` / `asr.final` /
-  `asr.error`）、断线清理。
-- **键盘交互**：🎤 键按需连接、聆听中高亮、partial 提示、final 直接上屏并继续聆听；
-  切换输入法/收起键盘强制断开。
-- **权限**：`RECORD_AUDIO` 经透明 `VoicePermissionActivity` 申请（授权后再点一次开始）。
-- **设置项**：`voiceGatewayUrl` / `voiceToken`，RN 设置页保存；Token 不回传明文。
-- **联调工具**：`scripts/mock-asr-agent/`（mock 网关 + Token 生成器）与
-  `src/features/voice/VoiceTestScreen.tsx` 主应用测试页。
-- **iOS 方案定案（P2-M3）**：键盘扩展无法访问麦克风，语音能力放在 RN 主应用；
-  键盘侧不提供录音入口。
-
----
-
-## v0.4.0 — Android 发布可用性与安全加固（2026-11-06）
-
-### 构建与发布
-
-- **release APK 可独立安装运行**：内嵌 Hermes bundle（不再依赖 Metro），
-  README 区分 debug（需 Metro）与 release（独立运行）并给出安装命令。
-- **LiveKit 重复类修复**：`android/build.gradle` 新增 `patchLivekitWebrtcSources`，
-  构建期生成打过补丁的 webrtc 源码副本（剔除 `Camera1Helper`/`Camera2Helper` shim，
-  改调 Kotlin Companion），模块改 `compileOnly`，解决 `mergeDexRelease` 冲突。
-- **lint 隐式依赖修复**：lint 变体补齐 `syncRimeIceData` / `syncImeConfig` 依赖。
-- **明文流量开关**：新增 `-PallowCleartext=true`，release 联调局域网 `ws://` 网关时使用。
-- **签名入口**：支持 `android/keystore.properties` 正式签名，缺省回退 debug（仅自测）。
-- **ABI 清理**：`reactNativeArchitectures` 去掉无 librime 产物的 x86；release 产物验证
-  含双 ABI `.so`、`index.android.bundle`、`assets/ime-data`、`ime-config`，`usesCleartextTraffic=true`。
-- **依赖固定**：`@livekit/react-native` 3.1.0、`@livekit/react-native-webrtc` 150.1.1。
-- **.gitignore**：忽略构建日志、`keystore.properties`、`*.jks`。
-
-### 交互与可访问性修复
-
-- 候选栏改为真正的水平布局（拼音回显 / 上一页 / 候选滚动区 / 下一页），补 `‹` `›` 翻页键；
-  修复 `applyTheme` 之前 `clear()`/`showHint()` 触发的 `lateinit` 崩溃。
-- Shift 三态：Android / iOS 仅 `SINGLE` 输入后回落，`LOCK` 保持锁定。
-- 自绘按键补 `contentDescription` 与 `importantForAccessibility`，触摸与 TalkBack 统一走 `performClick()`。
-- iOS 特殊键（`⇧` / `⌫` / 符号等）补 `setTitle`，修复空白键帽。
-
-### 稳定性与安全
-
-- **引擎锁模型**：`ready` 改为 `@Volatile`；部署/配置变更期间 `ready=false`，输入路径快速失败
-  降级直出字母，按键不再排队等锁导致 IME 无响应；锁内二次检查消除竞态。
-- **语音 Token 加密**：新增 `SecretStore`（Android Keystore AES-256/GCM，`enc:v1:` 格式），
-  兼容旧明文，Keystore 异常回退明文，解密失败返回空串；`SettingsStore` 读写走加密路径。
-- **日志脱敏**：网关消息解析失败不再打印原文，仅记录长度。
-- **JNI 优化**：缓存 `RimeContextData` / `RimeStatusData` / `String` 的 `GlobalRef` 与 `methodID`，
-  避免每次按键重复 `FindClass`/`GetMethodID`；修复 `nativePeekCommit` 未调用 `free_commit` 的泄漏。
-- **仓库卫生**：联想语料中间产物 `essay.t2s.txt` 从 `vendor/rime-essay` 子模块移到
-  `native-core/data/` 并忽略，子模块不再长期 dirty。
-
-### 交付
-
-- 生成并验证 release APK（arm64-v8a + armeabi-v7a，约 81.3MB，debug 签名，可自测安装）。
-- 创建 GitHub 仓库并推送：`Cdexs/flashvoice-app`（private，`main` 分支）。
-
----
-
-## v0.5.0 — Android 键盘交互优化
-
-（进行中，完成项将在此追加）
-
----
-
-## v0.6.0 — iOS 端补齐
-
-（未开始）
-
----
-
-## v1.0.0 — 发布准备
-
-（未开始）
+| 版本号 | 任务ID | 分类 | 完成任务项 | 简要说明与交付成果 | 完成日期 |
+|:---:|:---:|:---:|---|---|:---:|
+| **v0.1** | `F20261106001` | **新功能** | Android 输入法基础服务 (IME) | 接入 `InputMethodService`，实现基础按键事件捕获与输入法生命周期管理 | 2026-11-06 |
+| | `F20261106002` | **新功能** | 自绘 QWERTY 键盘视图 | 实现 26 键字母布局与底行控制键，支持触感振动与按键音 | 2026-11-06 |
+| | `F20261106003` | **新功能** | Shift 三态切换机制 | 实现小写组词(OFF)、单次大写直出(SINGLE)、锁定全大写直出(LOCK)三种状态 | 2026-11-06 |
+| | `F20261106004` | **新功能** | 候选词横滑栏 (CandidateBarView) | 实现拼音回显、首选词同步至空格键文案、候选词横向滚动与翻页按键 | 2026-11-06 |
+| | `F20261106005` | **新功能** | librime 1.17 引擎与 JNI 桥接 | NDK + CMake 编译 librime 及依赖库，通过 `rime_jni.cc` 封装统一桥接口 | 2026-11-06 |
+| | `F20261106006` | **新功能** | librime-lua 插件集成 | 引入 `librime-lua` 支持 rime-ice 内部的 Lua 动态脚本（日期、计算器等） | 2026-11-06 |
+| | `F20261106007` | **新功能** | 雾凇拼音 (rime-ice) 词库部署器 | 实现 assets 词库首次部署到私有目录、版本校验与后台维护线程（RimeDeployer） | 2026-11-06 |
+| | `F20261106008` | **新功能** | 模糊拼音自定义配置链路 | 设置页勾选模糊音对，自动在 user 目录写入 `rime_ice.schema.yaml` derive 补丁并触发重部署 | 2026-11-06 |
+| | `F20261106009` | **新功能** | 单一事实源共享配置体系 | 建立 `shared/ime-config/`（theme.json、keyboard-layout.json、settings-defaults.json），双端统一 | 2026-11-06 |
+| | `F20261106010` | **新功能** | iOS 键盘扩展基础代码 | 编写 Swift 版 `KeyboardViewController`、`KeyboardView` 及桥接头文件 | 2026-11-06 |
+| | `F20261106011` | **新功能** | iOS librime 桥接层 (RimeBridge) | 采用 Obj-C++ 封装 rime C API，向上对齐 Android 相同的调用契约 | 2026-11-06 |
+| | `F20261106012` | **新功能** | iOS 构建与词库同步脚本 | 编写 `scripts/build-rime-ios.sh` 与 `sync-rime-ice.sh` | 2026-11-06 |
+| | `F20261106013` | **新功能** | React Native 宿主 App 引导与设置 | 开发 `OnboardingScreen` 与 `SettingsScreen`，支持输入法激活引导与配置修改 | 2026-11-06 |
+| | `F20261106014` | **新功能** | 双端配置同步机制 (configVersion) | 通过 SharedPreferences / App Group 实现主应用与键盘配置共享，版本自增驱动增量更新 | 2026-11-06 |
+| | `F20261106015` | **新功能** | 智能联想输入 (librime-predict) | 引入 `librime-predict`，预生成 `predict.db`，上屏后提供接续词联想与空格上屏 | 2026-11-06 |
+| | `F20261106016` | **新功能** | 键盘尺寸调节底座 | 支持 `keyboardHeightDp` 与 `keyboardWidthPct` 设置，键盘支持按占屏比居中缩放 | 2026-11-06 |
+| | `F20261106017` | **新功能** | 顶部快捷工具栏 (ToolbarView) | 键盘顶部集成日夜切换、直达主 App 设置页、简繁体切换（traditionalization 选项） | 2026-11-06 |
+| | `O20261106001` | **优化** | 键盘配置动态热重建 (uiSignature) | 键盘唤起时比对主题/尺寸/触感签名，自动按需重建视图 | 2026-11-06 |
+| | `F20261106018` | **新功能** | Android 键盘内 LiveKit 语音输入 | 集成 `io.livekit:livekit-android` 与 WebRTC，实现麦克风按需连接与 DataChannel 通信 | 2026-11-06 |
+| | `F20261106019` | **新功能** | ASR 网关实时流式交互契约 | 对齐 `asr.partial`（中间词候选栏展示）与 `asr.final`（分句直接上屏并持续聆听） | 2026-11-06 |
+| | `F20261106020` | **新功能** | 透明录音权限申请 Activity | 解决 IME 无法直接发起系统运行时权限弹窗的问题，通过透明 Activity 申请 `RECORD_AUDIO` | 2026-11-06 |
+| | `F20261106021` | **新功能** | Mock ASR 网关与 Token 生成脚本 | 编写 `scripts/mock-asr-agent/`（基于 livekit-server-sdk），支持局域网离线联调 | 2026-11-06 |
+| | `F20261106022` | **新功能** | React Native 主应用语音测试页 | 开发 `VoiceTestScreen.tsx`，供主应用直接测试 LiveKit 音频轨与 ASR 回传 | 2026-11-06 |
+| | `O20261106002` | **优化** | iOS 语音方案架构定案 | 确认 iOS 键盘扩展受系统限制无法访问麦克风，定案将语音输入收敛于主 App 内 | 2026-11-06 |
+| | `O20261106003` | **优化** | Android Release APK 独立运行支持 | 打包内置 Hermes JS Bundle，消除 Release 包对 Metro 本地服务的依赖 | 2026-11-06 |
+| | `B20261106001` | **BUG修复** | LiveKit WebRTC 重复类编译冲突 | 编写 Gradle 任务 `patchLivekitWebrtcSources`，剔除与 Kotlin 同名的 Java shim 类 | 2026-11-06 |
+| | `O20261106004` | **优化** | 局域网开发明文流量支持 | build.gradle 支持 `-PallowCleartext=true`，支持 Release 包在局域网测试 `ws://` 网关 | 2026-11-06 |
+| | `B20261106002` | **BUG修复** | 候选栏水平布局与 lateinit 崩溃 | 修复横向滚动条布局，补齐翻页按钮，消除未着色时调用 `clear()` 造成的崩溃 | 2026-11-06 |
+| | `B20261106003` | **BUG修复** | Shift 锁定态回退异常 | 修复大写锁定模式（LOCK）输入单字后误回退为小写的问题 | 2026-11-06 |
+| | `O20261106005` | **优化** | 键盘按键无障碍辅助功能 (TalkBack) | 补充 `contentDescription` 与 `importantForAccessibility`，统一 `performClick` | 2026-11-06 |
+| | `B20261106004` | **BUG修复** | iOS 特殊键键帽空白问题 | 补齐 iOS Shift、退格、符号键的 `setTitle` 属性 | 2026-11-06 |
+| | `O20261106006` | **优化** | 引擎快速失败降级机制 | 引入 `@Volatile ready` 锁模型，部署与维护期间直出英文字母，彻底杜绝 IME 卡死 ANR | 2026-11-06 |
+| | `O20261106007` | **优化** | 语音 Token 安全加密存储 | 引入 `SecretStore`（Android Keystore AES-256-GCM 加密），消除 SharedPreferences 明文存储 | 2026-11-06 |
+| | `O20261106008` | **优化** | 运行日志敏感信息脱敏 | 屏蔽 ASR 网关接收数据的明文打印，避免泄露用户语音识别内容 | 2026-11-06 |
+| | `O20261106009` | **优化** | JNI 层全局引用与方法 ID 缓存 | 缓存 Java 类 `GlobalRef` 与 `jmethodID`，避免每次按键反射查询；修复 commit 句柄未释放泄漏 | 2026-11-06 |
+| | `O20261106010` | **优化** | 敏感信息提交拦截护栏 | 配置 Git hooks 自动扫描私钥与 Token，防止意外提交到公开仓库 | 2026-11-06 |
+| | `O20261106011` | **优化** | 键盘底部留白 | 键盘面板底部增加 8–10dp 空白留白（背景色与键盘面板一致），使键盘不再紧贴屏幕底边 | 2026-11-06 |
+| | `O20261106012` | **优化** | 工具栏图标尺寸调整 | 顶部工具栏图标字号从 18sp 提升至 20–21sp，保证在 34dp 高度内视觉清晰且不裁切 | 2026-11-06 |
+| | `F20261106023` | **新功能** | 字母大小写显示模式设置 | 设置页增加 `letterCase` 选项（跟随Shift / 始终大写 / 始终小写），仅改变键帽显示字符，不改变输入组词逻辑 | 2026-11-06 |
+| | `F20261106024` | **新功能** | 可视化拖拽调整键盘尺寸 | 点击工具栏「键盘大小」后进入调整态，外框高亮虚线框并提供顶边/右边把手，支持实时拖拽调节高度（36–64dp）与宽度百分比（60–100%） | 2026-11-06 |
+| | `O20261106013` | **优化** | 键盘尺寸拖拽数据持久化 | 退出尺寸调整态时将宽高持久化至 SharedPreferences / SettingsStore，确保重新呼出键盘尺寸不跳变 | 2026-11-06 |
+| | `O20261106014` | **优化** | 移除旧版尺寸调节弹窗 | 移除原有的「－/＋」PopupWindow，统一采用交互更直观的可视化拖拽模式 | 2026-11-06 |
+| | `O20261106015` | **优化** | 拼音回显位置调整 | 拼音串从候选词左侧移至候选栏左上角独立小字号显示，避免打字时候选词横向抖动 | 2026-11-06 |
+| | `F20261106025` | **新功能** | 候选栏展开全量候选面板 | 候选栏右侧向下的箭头（⌄）支持展开覆盖键盘的全量候选网格面板（两列纵向滚动），点击任一项上屏并收起 | 2026-11-06 |
+| | `F20261106026` | **新功能** | RIME 全局跨页候选检索链路 | JNI 增加 `nativeSelectCandidateGlobal` 及 `RimeEngine.allCandidates()`，支持全量跨页候选提取与全局选词 | 2026-11-06 |
+| | `O20261106016` | **优化** | 候选展开面板视觉与无障碍 | 展开面板支持深浅色主题、两列网格对齐、空数据隐藏与无障碍辅助读屏描述 | 2026-11-06 |
+| | `F20261106027` | **新功能** | 顶部工具栏集成麦克风入口 | 工具栏新增 🎤 按钮，复用语音输入控制器逻辑，聆听中显示高亮状态 | 2026-11-06 |
+| | `O20261106018` | **优化** | 方案文档交互规格同步 | 更新 docs/phase1-plan.md §4，补充工具栏、拼音独立行、全量候选展开及可视化拖拽尺寸规格 | 2026-11-06 |
+| | `O20261106019` | **优化** | README 尺寸调整指南补充 | 更新 README.md，新增键盘尺寸可视化拖拽调节与特色交互使用指南 | 2026-11-06 |
+| | `B20261106006` | **BUG修复** | 键盘尺寸调整松手后未退出边框线 | 拖拽边框松手（ACTION_UP）后立即隐藏边框线并保存生效新尺寸，交互流畅自然 | 2026-11-06 |
+| | `B20261106007` | **BUG修复** | 键帽大写模式下无法输入拼音中文 | 解耦键帽大小写视觉显示与引擎输入字符逻辑，中文模式下无论键帽视觉大小写均向 RIME 传输小写拼音 | 2026-11-06 |
+| | `O20261106037` | **优化** | 键帽与工具栏立体感及间距美化 | 键帽增加底部 3D 阴影层与机械下压反馈，按键间留白分离，顶部工具栏采用圆形微立体药丸按钮，完全对齐图1 UI 视觉 | 2026-11-06 |
+| | `O20261106038` | **优化** | 候选栏与顶部工具栏同层互斥显示 | 空闲时显示 42dp 顶部工具栏，输入拼音或有候选时隐藏工具栏并在同层区域展示候选文字与预编辑气泡 | 2026-11-06 |
+| | `F20261106037` | **新功能** | 九宫格数字键盘面板与123入口 | 键盘底行新增「123」按钮，支持切换至九宫格数字输入面板（左侧 5 个运算/功能键、中间 3x4 数字矩阵、右侧退格/空格/双行换行），完全对齐图3 | 2026-11-06 |
+| | `F20261106038` | **新功能** | 中英输入模式切换与英文三态Shift | 键盘底行新增「中/英」切换按钮；英文模式下直出英文字符，Shift 支持全小写、单次首字母大写与锁定大写三态循环 | 2026-11-06 |
+| | `F20261106039` | **新功能** | 拼音输入状态下Shift键变分词键 | 中文模式下有拼音串输入时，Shift 键立即变成分词按键（显示“分”），点击输入拼音分词符 `'`（如 `xi'an` -> 西安），组词完成自动恢复 Shift | 2026-11-06 |
+| | `O20261106039` | **优化** | 回车键行为优化（有输入选首词、无输入换行） | 回车键显示回车符号 `⏎`；有输入内容或候选词时，点击直接选择第一候选字词上屏；无输入时直接在应用中换行 | 2026-11-06 |
+| | `O20261117001` | **优化** | 修改输入法与键盘子类型显示名称 | Android `ime_name` 改为「飞音输入法」，`ime_subtype_label` 改为「中文（中国）」，并同步对齐 iOS 扩展展示名及引导页文案 | 2026-11-17 |
