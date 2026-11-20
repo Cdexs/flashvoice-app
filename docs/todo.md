@@ -23,6 +23,10 @@
 
 | 任务ID | 分类 | 状态 | 任务项 | 简要说明 |
 |:---:|:---:|:---:|---|---|
+| `F20261119001` | **新功能** | `测试中` | 接入 `cn_dicts/41448` 生僻字与异体字大字表 | `RimeDeployer.applyUserOverrides` 在 `user/rime_ice.dict.yaml` 中紧随 `cn_dicts/8105` 之后启用 `cn_dicts/41448`，保持常用字权重优先、生僻字/异体字殿后且不污染子模块 |
+| `O20261119004` | **优化** | `测试中` | 引导页与设置页背景改为标准界面白色 | `BrandUi.tsx`、`OnboardingScreen.tsx` 与 `SettingsScreen.tsx` 去偏暖橘底色，统一改为纯净标准界面白 `#F8F9FA` 与中性灰边框，保留 `#FF7A1A` 品牌强调色 |
+| `B20261119002` | **BUG修复** | `测试中` | 修复候选词加载更多后数量变少问题 | 新增 JNI `nativeGetCandidates`（`candidate_list_from_index`）只读分段迭代替换 `change_page` 翻页；`fv-candidates` 扩至 8MB 栈、`handleKey` 首行提前中断、增量去重追加与滚动锁护栏 |
+| `O20261119003` | **优化** | `测试中` | App 程序名称改为「飞音输入法」 | `strings.xml` 中 `app_name` 改为 `飞音输入法`（包名 `com.flashvoice` 与 RN 组件名保持不变） |
 | `O20261119002` | **优化** | `测试中` | 同步 voice-ime 图标、震动 +15%/一般、引导与设置页品牌级 UI 改版及工具栏间距 +50% | 采用 `voice-ime` 橙色麦克风全套自适应/圆角图标；震动改为弱/一般/较强/最强且全档增 15%；抽出 `BrandUi.tsx` 统一引导页（图标+`飞音输入法Android版 v0.1`+「释放双手 声音驱动世界」）与设置页暖白亮橘高端设计；工具栏间距增至 `7.5dp`/`9dp` |
 | `B20261119001` | **BUG修复** | `测试中` | 修复快速打字按键阻滞与吞字漏键 | `KeyboardView` 父容器接管多指触摸与 `14dp` 隙距吸附、按下即异步触发音振；`FlashVoiceImeService`/`RimeEngine` 首帧 0 翻页直出并 `45ms` 防抖可中断异步预取后续候选；`CandidateBarView` 引入视图池复用 |
 | `O20261119001` | **优化** | `测试中` | 震动反馈升级四档分级及 RN 界面亮橘色主题改版 | 震动由 3 档扩为 4 档（弱/普通/较强/最强，兼容迁移 `"medium"` 至 `"normal"`）；`OnboardingScreen` 与 `SettingsScreen` 强调色统一改版为亮橘色 `#FF7A1A` |

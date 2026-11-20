@@ -62,13 +62,15 @@ class FlashVoiceImeService : InputMethodService() {
     private var dragStartRightInsetDp = 0
 
     private var cachedUiSig = ""
-    private var loadedCandidateLimit = PAGE_ZERO_FALLBACK_LIMIT
     private var loadedCandidateCount = 0
+    private var loadInFlight = false
+    private var pendingLoadMoreAfterInFlight = false
+    private var currentHasMore = false
 
     private val candidateGen = AtomicLong(0L)
     private var pendingPrefetchRunnable: Runnable? = null
     private val candidateExecutor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "fv-candidates").apply { isDaemon = true }
+        Thread(null, r, "fv-candidates", 8L * 1024 * 1024).apply { isDaemon = true }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -117,6 +119,7 @@ class FlashVoiceImeService : InputMethodService() {
             applyTheme(palette)
             visibility = View.GONE
             onCandidateClick = { index ->
+                cancelPendingCandidateWork()
                 if (RimeEngine.selectCandidateGlobal(index)) {
                     collapseCandidatePanel()
                     refreshState()
@@ -182,6 +185,7 @@ class FlashVoiceImeService : InputMethodService() {
             applyTheme(palette)
             visibility = View.GONE
             onCandidateClick = { index ->
+                cancelPendingCandidateWork()
                 if (RimeEngine.selectCandidateGlobal(index)) {
                     collapseCandidatePanel()
                     refreshState()
@@ -516,10 +520,12 @@ class FlashVoiceImeService : InputMethodService() {
 
     private fun toggleCandidatePanel() {
         if (candidatePanelExpanded) {
-            collapseCandidatePanel()
+            collapseCandidatePanel(resumePrefetch = true)
             return
         }
-        val entries = RimeEngine.allCandidates()
+        cancelPendingCandidateWork()
+        val entries = RimeEngine.allCandidates(MAX_CANDIDATE_LIMIT)
+        android.util.Log.d("FlashVoiceCand", "expandPanel count=${entries.size}")
         if (entries.isEmpty()) {
             showHint("没有更多候选")
             mainHandler.postDelayed({ refreshState() }, 1500)
@@ -531,11 +537,21 @@ class FlashVoiceImeService : InputMethodService() {
         candidateBar?.setExpanded(true)
     }
 
-    private fun collapseCandidatePanel() {
+    private fun collapseCandidatePanel(resumePrefetch: Boolean = false) {
         if (!candidatePanelExpanded) return
         candidatePanelExpanded = false
         candidatePanel?.visibility = View.GONE
         candidateBar?.setExpanded(false)
+        if (resumePrefetch &&
+            loadedCandidateCount <= 5 &&
+            currentHasMore &&
+            candidateBar?.visibility == View.VISIBLE
+        ) {
+            scheduleCandidatePrefetch(
+                candidateGen.get(),
+                (INITIAL_CANDIDATE_LIMIT - loadedCandidateCount).coerceAtLeast(1),
+            )
+        }
     }
 
     // ---- 输入生命周期 ----
@@ -582,9 +598,9 @@ class FlashVoiceImeService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        candidateGen.incrementAndGet()
-        pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
-        pendingPrefetchRunnable = null
+        cancelPendingCandidateWork()
+        currentHasMore = false
+        loadedCandidateCount = 0
         voiceController?.stop()
         if (resizeActive) {
             cancelResizeMode()
@@ -600,9 +616,7 @@ class FlashVoiceImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
-        candidateGen.incrementAndGet()
-        pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
-        pendingPrefetchRunnable = null
+        cancelPendingCandidateWork()
         candidateExecutor.shutdownNow()
         voiceController?.release()
         voiceController = null
@@ -722,6 +736,7 @@ class FlashVoiceImeService : InputMethodService() {
     // ---- 按键处理 ----
 
     private fun handleKey(action: KeyboardView.KeyAction, label: String) {
+        cancelPendingCandidateWork()
         when (action) {
             KeyboardView.KeyAction.LETTER -> onLetter(label)
             KeyboardView.KeyAction.SPACE -> {
@@ -810,58 +825,68 @@ class FlashVoiceImeService : InputMethodService() {
         currentInputConnection?.commitText(label, 1)
     }
 
-    /** 顶部候选栏左滑时异步流式追加加载后续候选词（不阻塞主线程） */
-    private fun loadMoreCandidates() {
+    private fun cancelPendingCandidateWork(): Long {
+        val gen = candidateGen.incrementAndGet()
         pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingPrefetchRunnable = null
-        val gen = candidateGen.get()
-        val nextLimit = (maxOf(loadedCandidateLimit, INITIAL_CANDIDATE_LIMIT) + CANDIDATE_PAGE_STEP)
-            .coerceAtMost(MAX_CANDIDATE_LIMIT)
-        if (nextLimit <= loadedCandidateLimit && loadedCandidateLimit >= MAX_CANDIDATE_LIMIT) {
+        loadInFlight = false
+        pendingLoadMoreAfterInFlight = false
+        return gen
+    }
+
+    /** 后台线程增量读取 [loadedCandidateCount, loadedCandidateCount + step) 候选并防重入排期 */
+    private fun fetchMoreCandidatesAsync(gen: Long, step: Int) {
+        if (candidateGen.get() != gen || step <= 0) return
+        if (loadInFlight) {
+            pendingLoadMoreAfterInFlight = true
+            return
+        }
+        val startIdx = loadedCandidateCount
+        val remaining = MAX_CANDIDATE_LIMIT - startIdx
+        if (remaining <= 0) {
+            currentHasMore = false
             candidateBar?.appendCandidates(emptyList(), moreAvailable = false)
             return
         }
+        val reqCount = step.coerceAtMost(remaining)
+        loadInFlight = true
         candidateExecutor.execute {
-            val all = RimeEngine.collectCandidates(nextLimit) { candidateGen.get() != gen }
+            val slice = RimeEngine.candidatesFrom(startIdx, reqCount) { candidateGen.get() != gen }
             if (candidateGen.get() != gen) return@execute
             mainHandler.post {
                 if (candidateGen.get() != gen) return@post
-                val prevCount = loadedCandidateCount
-                val moreSlice = if (all.size > prevCount) {
-                    all.subList(prevCount, all.size).map { it.text }
+                loadInFlight = false
+                val newTexts = slice.entries.map { it.text }
+                loadedCandidateCount = startIdx + newTexts.size
+                currentHasMore = slice.hasMore && loadedCandidateCount < MAX_CANDIDATE_LIMIT
+                android.util.Log.d(
+                    "FlashVoiceCand",
+                    "append start=$startIdx got=${newTexts.size} total=$loadedCandidateCount hasMore=$currentHasMore",
+                )
+                candidateBar?.appendCandidates(newTexts, currentHasMore)
+                if (pendingLoadMoreAfterInFlight && currentHasMore) {
+                    pendingLoadMoreAfterInFlight = false
+                    fetchMoreCandidatesAsync(gen, CANDIDATE_PAGE_STEP)
                 } else {
-                    emptyList()
+                    pendingLoadMoreAfterInFlight = false
                 }
-                loadedCandidateLimit = nextLimit
-                loadedCandidateCount = maxOf(prevCount, all.size)
-                val moreAvailable = all.size >= nextLimit && nextLimit < MAX_CANDIDATE_LIMIT
-                candidateBar?.appendCandidates(moreSlice, moreAvailable)
             }
         }
     }
 
+    /** 顶部候选栏左滑时异步增量追加加载后续候选词（不阻塞主线程） */
+    private fun loadMoreCandidates() {
+        pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingPrefetchRunnable = null
+        fetchMoreCandidatesAsync(candidateGen.get(), CANDIDATE_PAGE_STEP)
+    }
+
     /** 手指短暂停顿（45ms）后在后台线程预取第 1 页以外的候选词，高速连打期间零争锁 */
-    private fun scheduleCandidatePrefetch(gen: Long, targetLimit: Int) {
+    private fun scheduleCandidatePrefetch(gen: Long, step: Int) {
+        if (step <= 0) return
         val task = Runnable {
             pendingPrefetchRunnable = null
-            if (candidateGen.get() != gen) return@Runnable
-            candidateExecutor.execute {
-                val entries = RimeEngine.collectCandidates(targetLimit) { candidateGen.get() != gen }
-                if (candidateGen.get() != gen) return@execute
-                mainHandler.post {
-                    if (candidateGen.get() != gen) return@post
-                    val prevCount = loadedCandidateCount
-                    val moreSlice = if (entries.size > prevCount) {
-                        entries.subList(prevCount, entries.size).map { it.text }
-                    } else {
-                        emptyList()
-                    }
-                    loadedCandidateLimit = targetLimit
-                    loadedCandidateCount = maxOf(prevCount, entries.size)
-                    val moreAvailable = entries.size >= targetLimit
-                    candidateBar?.appendCandidates(moreSlice, moreAvailable)
-                }
-            }
+            fetchMoreCandidatesAsync(gen, step)
         }
         pendingPrefetchRunnable = task
         mainHandler.postDelayed(task, PREFETCH_DELAY_MS)
@@ -869,20 +894,17 @@ class FlashVoiceImeService : InputMethodService() {
 
     /** 上屏 commit buffer + 极速刷新第 0 页候选栏/分词按钮/展开面板/顶栏互斥显示 */
     private fun refreshState() {
-        val gen = candidateGen.incrementAndGet()
-        pendingPrefetchRunnable?.let { mainHandler.removeCallbacks(it) }
-        pendingPrefetchRunnable = null
+        val gen = cancelPendingCandidateWork()
 
         RimeEngine.consumeCommit()?.let { text ->
             currentInputConnection?.commitText(text, 1)
         }
         val state = RimeEngine.snapshot()
         val barCandidates = state.candidates
-        loadedCandidateLimit = PAGE_ZERO_FALLBACK_LIMIT
         loadedCandidateCount = barCandidates.size
-        val hasMore = barCandidates.isNotEmpty() && !state.isLastPage
+        currentHasMore = barCandidates.isNotEmpty() && !state.isLastPage
         candidateBar?.update(
-            state.input, barCandidates, state.highlighted, state.composing, hasMore,
+            state.input, barCandidates, state.highlighted, state.composing, currentHasMore,
         )
         keyboard?.setSpaceLabel("空格")
 
@@ -901,11 +923,12 @@ class FlashVoiceImeService : InputMethodService() {
         }
 
         if (state.candidates.isEmpty()) {
+            currentHasMore = false
             collapseCandidatePanel()
         } else if (candidatePanelExpanded) {
-            candidatePanel?.bind(RimeEngine.allCandidates())
-        } else if (hasMore) {
-            scheduleCandidatePrefetch(gen, INITIAL_CANDIDATE_LIMIT)
+            candidatePanel?.bind(RimeEngine.allCandidates(MAX_CANDIDATE_LIMIT))
+        } else if (currentHasMore) {
+            scheduleCandidatePrefetch(gen, (INITIAL_CANDIDATE_LIMIT - barCandidates.size).coerceAtLeast(1))
         }
     }
 
@@ -933,7 +956,6 @@ class FlashVoiceImeService : InputMethodService() {
         const val HEADER_HEIGHT_DP = 46
         const val BOTTOM_PAD_DP = SettingsStore.DEFAULT_BOTTOM_PAD_DP
         const val EXTRA_LAUNCH_SCREEN = "launch_screen"
-        private const val PAGE_ZERO_FALLBACK_LIMIT = 5
         private const val INITIAL_CANDIDATE_LIMIT = 24
         private const val CANDIDATE_PAGE_STEP = 36
         private const val MAX_CANDIDATE_LIMIT = 200

@@ -102,6 +102,11 @@
 - **震动重命名与全档 +15%**：第二档由“普通”改为“一般”；四档实参提升为 弱(`7ms/58`)、一般(`14ms/159`)、较强(`16ms/187`)、最强(`23ms/255`)。
 - **RN 统一高级设计系统 (`BrandUi.tsx`) & 间距**：以 `#F7F6F4` 暖白 + `#FA6805/#FF7A1A` 亮橘重构引导页（新图标 + `飞音输入法Android版` + `PackageInfo.versionName` + 「释放双手 声音驱动世界」）与设置/语音页，搭配 `StatusBar dark-content` 与 `SafeAreaView`；`ToolbarView` 按钮间距增至 `7.5dp`/`9dp`。
 
+### [DEC-14] 接入 41448 大字表用户覆盖与标准界面白底色调整 `[2026-11-19 22:41]`
+
+- **大字表接入**：`RimeDeployer.applyUserOverrides` 在 `filesDir/rime/user/rime_ice.dict.yaml` 紧随 `cn_dicts/8105` 之后启用 `cn_dicts/41448`（不污染 `vendor/rime-ice`），保障常用字权重在前、生僻字与异体字殿后。
+- **标准白界面底色**：`BrandUi.tsx` 等将画布底色及中性边框/轨道从偏暖 `#F7F6F4`/`#EAE6DF` 改为标准界面白 `#F8F9FA`/`#E8EBF0`，保留 `#FF7A1A` 亮橘强调色。
+
 ---
 
 ## 三、核心经验与最佳实践 (Experiences & Best Practices)
@@ -168,6 +173,11 @@
 
 - **原因**：`4–6dp` 键隙死区、单指子 `View` 触摸未滚动先结算、`CandidateBarView` 逐键销毁重建 24 个 `TextView`、主线程直调 `Vibrator` IPC 及每次击键同步 `allCandidates(24)`（触发 5 次 `nativeGetContext` + 8 次 `nativeChangePage` 共 19 次 JNI）叠加阻塞 UI 线程。
 - **解法**：父容器 `14dp` 吸附 + `activePointers` 先落先上屏、反馈线程缓存 `VibrationEffect`、候选首帧 0 翻页异步可中断预取及 `TextView` 池化复用。
+
+### [PIT-09] 后台小栈线程 `change_page` 收集候选导致候选变少与中断失效 `[2026-11-19 22:04]`
+
+- **原因**：在 1MB 默认栈后台线程用 `nativeChangePage` 收集候选会改写 `seg.menu`、`selected_index` 与 `paging` 标记并驱动 Lua 过滤器协程，小栈/状态副作用截断共享菜单且整页倍数易重复；`candidateGen` 未在 `handleKey` 首行自增导致锁前无法中断。
+- **解法**：新增 `nativeGetCandidates`（`candidate_list_from_index`）只读按 12 条分段释放锁增量迭代（+1 探测 EOF），后台线程扩至 8MB 栈，并在 `handleKey` 入口提前递增 `candidateGen`。
 
 ---
 

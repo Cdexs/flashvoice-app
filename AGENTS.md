@@ -104,7 +104,9 @@
 5. **灰色尺寸与位置面板**：无蓝色高亮与虚线框，四边双线把手调节尺寸（底边把手锁顶缩放高度并留背景空白），中央「移动」拖拽位置，点击「取消/设置」退出或应用；
 6. **3D 微立体与键盘配色**：默认行高 43dp、底部留白 16dp、1.2dp 底层阴影与 getTextBounds 视觉居中；字母/符号空格键、九宫格中区 12 键及符号键盘非功能键统一用白色前景色（显式 `special` 优先）；
 7. **自定义 View 点击与 RN 温启跳页**：自定义按钮严禁在 `super.onTouchEvent` 前清零 `isPressed`（改用 `drawableStateChanged()`）；IME 唤起 RN 页面须兼容 `onNewIntent` 温启动；
-8. **环境、构建防截断与无线安装**：PowerShell 含逗号参数必须双引号包裹；无线 ADB 安装前先 `adb start-server` 等待 mDNS 自动发现设备。
+8. **RIME 只读候选、8MB 栈与零侵入词库**：禁止用 `nativeChangePage` 枚举候选，改用 `nativeGetCandidates` 分段只读迭代；后台 RIME 线程固定 `8MB` 栈并在抢锁前中断；严禁修改 `vendor/` 子模块，词库/方案覆写走 `filesDir/rime/user/`；
+9. **RN 0.88 视觉与标识解耦**：`StatusBar` 禁传 `backgroundColor`（用 `SafeAreaView` 承接）；引导/设置页用标准白底 `#F8F9FA` + 亮橘 `#FF7A1A`；改显示名（`飞音输入法`）严禁改 `applicationId`/`MainComponentName`；
+10. **环境、构建防截断与无线安装**：PowerShell 含逗号参数必须双引号包裹；同会话先 `adb start-server` 再用正则提取含空格 mDNS 序列号并加引号。
 
 ---
 
@@ -121,4 +123,4 @@
   - [ ] 仅在用户端侧测试确认无问题（`已实现`）后，从 `docs/todo.md` 物理删除并带原 ID 移入 `docs/progress.md`；
   - [ ] `docs/progress.md` 左侧版本号仅首行填写一次，其余属于该版本的行留空。
 - [ ] **技术约定核验**：
-  - [ ] 符合 [docs/technical-conventions.md](file:///D:/Workspace/CodeLab/flashvoice-android/docs/technical-conventions.md) 的顶栏互斥、键帽解耦、动态分词及尺寸拖拽松手即生效等护栏要求。
+  - [ ] 符合 [docs/technical-conventions.md](file:///D:/Workspace/CodeLab/flashvoice-android/docs/technical-conventions.md) 的顶栏互斥、键帽解耦、动态分词、灰色尺寸面板确认及 RIME 只读候选等护栏要求。

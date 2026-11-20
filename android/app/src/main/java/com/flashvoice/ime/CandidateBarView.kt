@@ -41,6 +41,7 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
     private var customHint: String? = null
     private var hasMore = false
     private var loadingMore = false
+    private var suppressScrollLoad = false
 
     init {
         orientation = VERTICAL
@@ -70,7 +71,7 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
 
         scroll.isHorizontalScrollBarEnabled = false
         scroll.setOnScrollChangeListener { _, scrollX, _, _, _ ->
-            if (hasMore && !loadingMore && scroll.width > 0 && candidateRow.width > 0) {
+            if (!suppressScrollLoad && hasMore && !loadingMore && scroll.width > 0 && candidateRow.width > 0) {
                 if (scrollX + scroll.width >= candidateRow.width - dp(100)) {
                     loadingMore = true
                     onLoadMore?.invoke()
@@ -207,7 +208,12 @@ class CandidateBarView(context: Context) : LinearLayout(context) {
             }
         }
         if (scroll.scrollX != 0) {
-            scroll.scrollTo(0, 0)
+            suppressScrollLoad = true
+            try {
+                scroll.scrollTo(0, 0)
+            } finally {
+                suppressScrollLoad = false
+            }
         }
     }
 

@@ -36,6 +36,7 @@ object RimeNative {
     external fun nativePeekCommit(session: Long): String?
     external fun nativeGetContext(session: Long): RimeContextData?
     external fun nativeGetStatus(session: Long): RimeStatusData?
+    external fun nativeGetCandidates(session: Long, start: Int, limit: Int): Array<String>?
 
     // ---- 选项 ----
     external fun nativeSetOption(session: Long, option: String, value: Boolean)

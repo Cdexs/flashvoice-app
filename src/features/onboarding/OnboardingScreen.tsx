@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
   },
   statusHaloOk: {backgroundColor: BRAND.successSoft},
   statusHaloPending: {backgroundColor: BRAND.warningSoft},
-  statusHaloLoading: {backgroundColor: '#F0EFEA'},
+  statusHaloLoading: {backgroundColor: '#EFF1F5'},
   statusDot: {
     width: 9,
     height: 9,

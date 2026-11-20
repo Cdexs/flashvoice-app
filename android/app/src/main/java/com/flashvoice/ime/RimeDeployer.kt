@@ -10,6 +10,7 @@ import java.io.File
  * 2. 用户覆盖（user 目录优先于 shared 目录，不改 vendor 原文件避免与上游漂移）：
  *    - rime_ice.schema.yaml 覆盖：模糊音（algebra 插行）+ 智能联想（predictor/predict_translator/
  *      prediction 开关插行 + predictor 配置块）
+ *    - rime_ice.dict.yaml 覆盖：在 8105 字表之后启用 cn_dicts/41448 大字表（生僻字/异体字）
  *    - 联想关闭时去掉联想插行即回到原生行为
  *
  * 进程模型：部署只发生在 IME 服务进程（避免与主应用进程并发打开 leveldb 冲突）；
@@ -58,15 +59,18 @@ object RimeDeployer {
     }
 
     /**
-     * 应用用户覆盖（模糊音 + 智能联想）。返回是否有变更需要重部署。
+     * 应用用户覆盖（模糊音 + 智能联想 + 41448 大字表）。返回是否有变更需要重部署。
      * predict.db 放在 shared 目录（deployer 不再单独复制，插件会自行查找）。
      */
     fun applyUserOverrides(context: Context): Boolean {
         val fuzzyRules = SettingsStore.enabledFuzzyRules(context)
         val predictEnabled = SettingsStore.prefs(context)
             .getBoolean(SettingsStore.KEY_PREDICT, true)
-        val override = buildOverrideSchema(context, fuzzyRules, predictEnabled)
-        return writeIfChanged(File(userDataDir(context), "rime_ice.schema.yaml"), override)
+        val schemaOverride = buildOverrideSchema(context, fuzzyRules, predictEnabled)
+        val schemaChanged = writeIfChanged(File(userDataDir(context), "rime_ice.schema.yaml"), schemaOverride)
+        val dictOverride = buildOverrideDict(context)
+        val dictChanged = writeIfChanged(File(userDataDir(context), "rime_ice.dict.yaml"), dictOverride)
+        return schemaChanged || dictChanged
     }
 
     private fun writeIfChanged(file: File, content: String?): Boolean {
@@ -159,6 +163,41 @@ object RimeDeployer {
                 .append("  max_iterations: 0  # 连续联想不限轮次\n")
         }
         return sb.toString()
+    }
+
+    /**
+     * 生成覆盖版 rime_ice.dict.yaml（基于 assets 原件）：
+     * 紧跟在 8105 之后启用 cn_dicts/41448 大字表（常用字按 8105 权重靠前，生僻字/异体字由 41448 殿后）。
+     */
+    private fun buildOverrideDict(context: Context): String? {
+        val original = context.assets.open("ime-data/rime_ice.dict.yaml")
+            .bufferedReader().use { it.readText() }
+            .replace("\r\n", "\n")
+        val lines = original.split("\n").toMutableList()
+        val enableLine = "  - cn_dicts/41448  # 大字表（FlashVoice 启用，置于 8105 之后）"
+
+        val commentedIdx = lines.indexOfFirst {
+            it.trimStart().startsWith("#") && it.contains("cn_dicts/41448")
+        }
+        if (commentedIdx >= 0) {
+            lines[commentedIdx] = enableLine
+            return lines.joinToString("\n")
+        }
+
+        val alreadyEnabled = lines.any {
+            !it.trimStart().startsWith("#") && it.contains("cn_dicts/41448")
+        }
+        if (alreadyEnabled) {
+            return original
+        }
+
+        val idx8105 = lines.indexOfFirst { it.contains("cn_dicts/8105") }
+        if (idx8105 < 0) {
+            Log.e(TAG, "cn_dicts/8105 marker not found")
+            return null
+        }
+        lines.add(idx8105 + 1, enableLine)
+        return lines.joinToString("\n")
     }
 
     private fun copyAssetsRecursive(context: Context, assetPath: String, destDir: File) {

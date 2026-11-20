@@ -230,6 +230,33 @@ Java_com_flashvoice_ime_RimeNative_nativeChangePage(
              : JNI_FALSE;
 }
 
+// 按全局序号 [start, start+limit) 只读迭代候选：不翻页、不改 selected_index、不触发 Compose/paging
+JNIEXPORT jobjectArray JNICALL
+Java_com_flashvoice_ime_RimeNative_nativeGetCandidates(
+    JNIEnv* env, jobject, jlong session, jint start, jint limit) {
+  if (!ensureJavaRefs(env) || start < 0 || limit <= 0) return nullptr;
+  RimeCandidateListIterator it = {};
+  if (rime()->candidate_list_from_index((RimeSessionId)session, &it,
+                                         (int)start) != True) {
+    return env->NewObjectArray(0, g_refs.stringClass, nullptr);
+  }
+  std::vector<std::string> texts;
+  texts.reserve((size_t)limit);
+  while ((int)texts.size() < (int)limit &&
+         rime()->candidate_list_next(&it) == True) {
+    texts.emplace_back(it.candidate.text ? it.candidate.text : "");
+  }
+  rime()->candidate_list_end(&it);
+  jobjectArray arr =
+      env->NewObjectArray((jsize)texts.size(), g_refs.stringClass, nullptr);
+  for (jsize i = 0; i < (jsize)texts.size(); ++i) {
+    jstring s = toJString(env, texts[i].c_str());
+    env->SetObjectArrayElement(arr, i, s);
+    if (s) env->DeleteLocalRef(s);
+  }
+  return arr;
+}
+
 // ---- 状态 ----
 
 JNIEXPORT jstring JNICALL

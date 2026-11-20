@@ -11,13 +11,13 @@ import {
 
 export const APP_ICON: ImageSourcePropType = require('../assets/app-icon.png');
 
-/** 飞音输入法统一高端视觉设计规范（Warm Titanium & Flame Orange） */
+/** 飞音输入法统一高端视觉设计规范（Clean White & Flame Orange） */
 export const BRAND = {
-  canvas: '#F7F6F4',
+  canvas: '#F8F9FA',
   card: '#FFFFFF',
-  cardMuted: '#FAF9F7',
-  cardBorder: '#EAE6DF',
-  divider: '#F0EDE6',
+  cardMuted: '#F5F6F8',
+  cardBorder: '#E8EBF0',
+  divider: '#EFF1F5',
   orange: '#FF7A1A',
   orangeDeep: '#E25D00',
   orangeIconCore: '#FA6805',
@@ -26,7 +26,7 @@ export const BRAND = {
   orangeBorder: '#FFD8B8',
   orangeTint: '#FFF9F3',
   orangeTrack: '#FFD2AD',
-  trackOff: '#DCD9D2',
+  trackOff: '#DCE0E6',
   ink: '#14161A',
   inkSecondary: '#4F5663',
   inkMuted: '#858B97',
@@ -36,7 +36,7 @@ export const BRAND = {
   warning: '#D97706',
   warningSoft: '#FFF7ED',
   warningBorder: '#FED7AA',
-  rippleNeutral: '#ECE8E1',
+  rippleNeutral: '#ECEFF4',
 } as const;
 
 export const SLOGAN_TEXT = '释放双手 声音驱动世界';

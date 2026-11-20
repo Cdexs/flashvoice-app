@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">FlashVoice</string>
+    <string name="app_name">飞音输入法</string>
     <string name="ime_name">飞音输入法</string>
     <string name="ime_subtype_label">中文（中国）</string>
 </resources>
